@@ -215,12 +215,6 @@ def criar_docx_profissional(
           set_cell_background(cell, 'F2F4F8' if row_idx % 2 == 0 else 'FFFFFF')
           set_cell_margins(cell, top=100, bottom=100, left=150, right=150)
           cell.text = str(meta_data[row_idx][col_idx])            
-            p = cell.paragraphs[0]
-            r = p.add_run(meta_data[row_idx][col_idx])
-            r.font.name = 'Calibri'
-            r.font.size = Pt(9.5)
-
-    doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
     # 1. Roteiro Pedagógico
     h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
