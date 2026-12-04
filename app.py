@@ -92,6 +92,7 @@ def criar_docx(titulo, texto, img_bytes=None):
                 df_pei = pd.read_excel(xls, "Inclusao_PEI_PDI")
 
 df_pei = df_pei if 'df_pei' in locals() else pd.DataFrame()
+api_key = api_key if 'api_key' in locals() and api_key else st.secrets.get("GEMINI_API_KEY", "")
 st.title("📚 Gerador Pedagógico Inteligente (Seed-PR)")
 aba1, aba2, aba3 = st.tabs(["📝 Plano de Aula & RCO", "📄 Avaliações & Adaptação PAEE", "🏛️ Jogo POLIS (Missões & Gazeta)"])
 
