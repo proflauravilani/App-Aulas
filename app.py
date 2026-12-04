@@ -430,6 +430,16 @@ if dados_csv:
         st.sidebar.caption(f"✅ `{name}` ({len(dados_csv[name])} registros)")
 else:
     st.sidebar.caption("ℹ️ Nenhuma planilha encontrada. Usando dados padrão.")
+# Upload Seguro de PEI/PDI (Anonimizado - LGPD)
+st.sidebar.markdown('---')
+st.sidebar.header('♿ Inclusão PEI/PDI (LGPD)')
+arquivo_pei = st.sidebar.file_uploader(
+    'Subir Planilha PEI (.xlsx - Turma + Nº Chamada)',
+    type=['xlsx'],
+    help='Dados processados apenas na memória temporária da sessão.',
+    key='sb_pei_uploader',
+)
+df_pei = pd.read_excel(arquivo_pei) if arquivo_pei else pd.DataFrame()
 
 
 # ==============================================================================
