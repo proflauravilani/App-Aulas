@@ -197,7 +197,7 @@ def criar_docx_profissional(
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-  """Realiza a chamada ao modelo gemini-2.5-flash via SDK google-genai
+  """Realiza a chamada ao modelo gemini-3.5-flash-lite via SDK google-genai
 
   com suporte à busca ativa do Google (grounding).
   """
@@ -218,7 +218,7 @@ def gerar_conteudo_gemini(prompt, api_key):
   try:
     client = genai.Client(api_key=api_key)
     response = client.models.generate_content(
-        model='gemini-2.5-flash',
+        model='gemini-3.5-flash-lite',
         contents=prompt,
         config=types.GenerateContentConfig(
             tools=[{'google_search': {}}],  # Ativa Busca Google
