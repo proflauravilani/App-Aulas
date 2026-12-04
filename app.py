@@ -178,35 +178,48 @@ def criar_docx_profissional(
 # ==============================================================================
 
 def testar_conexao_api(api_key):
-  """Testa a conexão com a API utilizando o modelo gemini-3.5-flash-lite."""
+  """Testa a conexão com a API utilizando a lista de modelos configurada."""
   if not HAS_GENAI:
     return (
         False,
         '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
     )
 
+  modelos_teste = [
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-3.1-flash-lite',
+  ]
+
   try:
-    # Utiliza o endpoint v1beta com o modelo gemini-3.5-flash-lite
     client = genai.Client(
         api_key=api_key, http_options={'api_version': 'v1beta'}
     )
-    response = client.models.generate_content(
-        model='gemini-3.5-flash-lite',
-        contents="Responda apenas 'OK'.",
-        config=types.GenerateContentConfig(temperature=0.1),
+    for modelo in modelos_teste:
+      try:
+        response = client.models.generate_content(
+            model=modelo,
+            contents="Responda apenas 'OK'.",
+            config=types.GenerateContentConfig(temperature=0.1),
+        )
+        if response.text:
+          return (
+              True,
+              f'✅ Conexão bem-sucedida! (Modelo: {modelo})',
+          )
+      except Exception as inner_e:
+        continue
+    return (
+        False,
+        '❌ Nenhum dos modelos respondeu. Verifique as permissões da chave.',
     )
-    if response.text:
-      return (
-          True,
-          '✅ Conexão bem-sucedida! (Modelo: gemini-3.5-flash-lite)',
-      )
-    return False, '❌ A API não retornou resposta.'
   except Exception as e:
     return False, f'❌ Erro ao testar conexão: {str(e)[:120]}'
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-  """Gerador de conteúdo configurado prioritariamente com gemini-3.5-flash-lite."""
+  """Gerador de conteúdo configurado com a lista atualizada de modelos."""
   if not api_key:
     return (
         None,
@@ -219,19 +232,19 @@ def gerar_conteudo_gemini(prompt, api_key):
         '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
     )
 
-  # Modelo principal definido como gemini-3.5-flash-lite
+  # Lista de modelos atualizada conforme solicitado
   modelos = [
+      'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
-      'gemini-2.5-flash',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash',
+      'gemini-3.6-flash',
+      'gemini-3.1-flash-lite',
   ]
 
   client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
   ultimo_erro = ''
 
   for modelo in modelos:
-    # Tentativa 1: Com busca ativa
+    # Tentativa 1: Com busca ativa (grounding)
     try:
       response = client.models.generate_content(
           model=modelo,
