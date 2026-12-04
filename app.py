@@ -82,17 +82,17 @@ def criar_docx(titulo, texto, img_bytes=None):
     doc.save(buf)
     buf.seek(0)
     with st.sidebar:
-    st.header("⚙️ Configurações & Base")
-    api_key = st.text_input("Chave API Gemini", type="password", value=st.secrets.get("GEMINI_API_KEY", ""))
-    st.success("✅ Bases BNCC, CREP e Planejamento conectadas!")
-    st.download_button("📥 Baixar Planilha PEI/Mídia Modelo", gerar_planilha_modelo(), "Base_Extras.xlsx")
-    arquivo_extras = st.file_uploader("Subir PEI/Mídia (.xlsx - opcional)", type=["xlsx"])
-    
-    df_pei = pd.DataFrame()
-    if arquivo_extras:
-        xls = pd.ExcelFile(arquivo_extras)
-        if "Inclusao_PEI_PDI" in xls.sheet_names:
-            df_pei = pd.read_excel(xls, "Inclusao_PEI_PDI")
+        st.header("⚙️ Configurações & Base")
+        api_key = st.text_input("Chave API Gemini", type="password", value=st.secrets.get("GEMINI_API_KEY", ""))
+        st.success("✅ Bases BNCC, CREP e Planejamento conectadas!")
+        st.download_button("📥 Baixar Planilha PEI/Mídia Modelo", gerar_planilha_modelo(), "Base_Extras.xlsx")
+        arquivo_extras = st.file_uploader("Subir PEI/Mídia (.xlsx - opcional)", type=["xlsx"])
+        
+        df_pei = pd.DataFrame()
+        if arquivo_extras:
+            xls = pd.ExcelFile(arquivo_extras)
+            if "Inclusao_PEI_PDI" in xls.sheet_names:
+                df_pei = pd.read_excel(xls, "Inclusao_PEI_PDI")
 
 st.title("📚 Gerador Pedagógico Inteligente (Seed-PR)")
 aba1, aba2, aba3 = st.tabs(["📝 Plano de Aula & RCO", "📄 Avaliações & Adaptação PAEE", "🏛️ Jogo POLIS (Missões & Gazeta)"])
