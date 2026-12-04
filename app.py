@@ -120,7 +120,6 @@ def criar_docx_profissional(
             set_cell_background(cell, 'F2F4F8' if row_idx % 2 == 0 else 'FFFFFF')
             set_cell_margins(cell, top=100, bottom=100, left=150, right=150)
             p = cell.paragraphs
-            p.paragraph_format.space_after = Pt(2)
             r = p.add_run(meta_data[row_idx][col_idx])
             r.font.name = 'Calibri'
             r.font.size = Pt(10)
