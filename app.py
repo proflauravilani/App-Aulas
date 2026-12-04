@@ -428,11 +428,22 @@ Forneça a resposta dividida EXATAMENTE nestas 3 seções:
                         "a transição da manufatura para a maquinofatura, a introdução da disciplina fabril e as primeiras formas de organização operária."
                     )
                 else:
-                    partes = resposta_txt.split('---SECAO')
-                    sec1 = partes.replace('1---', '').strip() if len(partes) > 1 else resposta_txt
-                    sec2 = partes.replace('2---', '').strip() if len(partes) > 2 else 'Texto do quadro gerado.'
-                    sec3 = partes.replace('3---', '').strip() if len(partes) > 3 else 'Registro RCO gerado.'
-
+  partes = resposta_txt.split('---SECAO')
+  sec1 = (
+      partes[1].replace('1---', '').strip()
+      if len(partes) > 1
+      else resposta_txt
+  )
+  sec2 = (
+      partes[2].replace('2---', '').strip()
+      if len(partes) > 2
+      else 'Texto do quadro gerado.'
+  )
+  sec3 = (
+      partes[3].replace('3---', '').strip()
+      if len(partes) > 3
+      else 'Registro RCO gerado.'
+  )
                 st.session_state['aba1_sec1'] = sec1
                 st.session_state['aba1_sec2'] = sec2
                 st.session_state['aba1_sec3'] = sec3
