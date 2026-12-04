@@ -203,10 +203,13 @@ def criar_docx_profissional(
   return buffer
 
 
-def gerar_conteudo_gemini(prompt, api_key):
-  """Realiza a chamada ao modelo Gemini via SDK google-genai
+import time
 
-  com suporte à busca ativa e tratamento automático de cota (Erro 429).
+
+def gerar_conteudo_gemini(prompt, api_key):
+  """Realiza a chamada aos modelos oficiais ativos do Gemini via SDK google-genai
+
+  com suporte à busca ativa (grounding), retentativa e fallback automático.
   """
   if not api_key:
     return (
@@ -222,18 +225,18 @@ def gerar_conteudo_gemini(prompt, api_key):
         ' install google-genai`.',
     )
 
-  # Lista de modelos gratuitos ativos no Google AI Studio (com fallback automático de cota)
+  # Nomes oficiais, ativos e válidos no Google AI Studio:
   modelos = [
-      'gemini-3.8-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash',  # Modelo principal de alta velocidade e raciocínio
+      'gemini-2.0-flash',  # Modelo geração 2.0 estável
+      'gemini-1.5-flash',  # Modelo geração 1.5 de alta cota
+      'gemini-1.5-flash-8b',  # Modelo ultra-leve de resposta rápida
   ]
 
-  try:
-    client = genai.Client(api_key=api_key)
+  client = genai.Client(api_key=api_key)
 
-    for modelo in modelos:
+  for modelo in modelos:
+    for tentativa in range(2):
       try:
         response = client.models.generate_content(
             model=modelo,
@@ -245,24 +248,23 @@ def gerar_conteudo_gemini(prompt, api_key):
         )
         return response.text, None
       except Exception as inner_e:
-        if (
-            '429' in str(inner_e)
-            or 'RESOURCE_EXHAUSTED' in str(inner_e)
-            or '404' in str(inner_e)
+        erro_str = str(inner_e)
+        # Se estourar a cota (429) ou o modelo não for aceito (404/400), passa para o próximo modelo da lista
+        if any(
+            err in erro_str
+            for err in ['429', 'RESOURCE_EXHAUSTED', '404', 'NOT_FOUND', '400']
         ):
-          continue  # Pula para o próximo modelo se estourar cota ou não existir
+          time.sleep(1.5 * (tentativa + 1))  # Pausa de segurança antes da retentativa
+          continue
         else:
-          raise inner_e
-    return (
-        None,
-        '⚠️ Limite de cota atingido (Erro 429). Aguarde cerca de 1 minuto antes'
-        ' de tentar novamente ou verifique seus limites em'
-        ' https://aistudio.google.com/',
-    )
+          break
 
-  except Exception as e:
-    return None, f'Erro ao conectar à Gemini API: {str(e)}'
-
+  return (
+      None,
+      '⚠️ Cota excedida (Erro 429) ou chave sem acesso aos modelos. Aguarde 60'
+      ' segundos ou verifique a API Key em https://aistudio.google.com/',
+  )
+  
 # ==============================================================================
 # 2. CONFIGURAÇÃO E INTERFACE STREAMLIT
 # ==============================================================================
