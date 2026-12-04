@@ -350,11 +350,6 @@ def testar_conexao_api(api_key):
 # 2. BARRA LATERAL (SIDEBAR)
 # ==============================================================================
 st.sidebar.header('⚙️ Configurações & API')
-api_key = st.sidebar.text_input(
-    'Chave API Gemini (Google AI)',
-    type='password',
-    help='Insira sua chave do Google AI Studio',
-)
 
 if st.sidebar.button('🔍 Testar Conexão da API Key', use_container_width=True):
   if not api_key:
