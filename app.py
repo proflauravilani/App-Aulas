@@ -537,24 +537,20 @@ REGRAS OBRIGATÓRIAS:
 4. Integre orientações práticas de acessibilidade do PEI durante as falas do professor.
 5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), 1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) e 1 Canal do YouTube (ex: Parabólica, Nostalgia).
 
-Forneça a resposta dividida EXATAMENTE nestas 4 seções:
+            Forneça a resposta dividida EXATAMENTE nestas 4 seções (não escreva o título da seção dentro dela):
 
----SECAO1---
-### 1. Roteiro Integral de Aula Dialogada (Frase a Frase)
-(Escreva aqui todas as falas longas do professor, as curiosidades/dados reais e os espaços de resposta dos alunos).
+            ---SECAO1---
+            (Roteiro integral de aula dialogada frase a frase, falas longas do professor, curiosidades reais e espaços de resposta dos alunos)
 
----SECAO2---
-### 2. Texto para o Quadro (Esquema Sintético para a Lousa)
-(Escreva o resumo estruturado em tópicos claros para os alunos copiarem no caderno).
+            ---SECAO2---
+            (Esquema completo e organizado em tópicos para o professor copiar no quadro/lousa)
 
----SECAO3---
-### 3. Repertório Cultural & Multimídia (Filmes, Podcasts, YouTube e Imagens)
-(Indique o Filme/Série com classificação indicativa, Episódio de Podcast, Canal de YouTube e 2 Sugestões de Imagens/Charges do Wikimedia Commons com legenda pedagógica).
+            ---SECAO3---
+            (Sugestões de filmes, séries, livros respeitando a classificação indicativa da série, além de episódios de podcasts e vídeos do YouTube relacionados ao tema)
 
----SECAO4---
-### 4. Registro RCO (Registro de Classe Online)
-(Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO, incluindo nota de acessibilidade).
-"""
+            ---SECAO4---
+            (Síntese objetiva e limpa, sem asteriscos, pronta para colar no RCO)
+            """
 
             with st.spinner('Conectando à Gemini API para criar a aula integral...'):
                 resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
@@ -587,16 +583,17 @@ Forneça a resposta dividida EXATAMENTE nestas 4 seções:
                         "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
                     )
                 else:
-                    partes = resposta_txt.split('---SECAO')
-                    sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
-                    sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else 'Texto do quadro gerado.'
-                    sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else 'Repertório multimídia gerado.'
-                    sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else 'Registro RCO gerado.'
-
+                partes = resposta_txt.split('---SECAO')
+                sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
+                sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
+                sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
+                sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
+            
                 st.session_state['aba1_sec1'] = sec1
                 st.session_state['aba1_sec2'] = sec2
                 st.session_state['aba1_sec3'] = sec3
                 st.session_state['aba1_sec4'] = sec4
+
 
         if 'aba1_sec1' in st.session_state:
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
