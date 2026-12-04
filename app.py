@@ -582,7 +582,7 @@ REGRAS OBRIGATÓRIAS:
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
                         "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
                     )
-                else:
+            else:
                 partes = resposta_txt.split('---SECAO')
                 sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
                 sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
