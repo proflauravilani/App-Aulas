@@ -305,23 +305,80 @@ api_key = st.sidebar.text_input(
     help="Insira sua chave do Google AI Studio"
 )
 
-# BOTÃO DE TESTE DE CONEXÃO
-if st.sidebar.button("🔍 Testar Conexão da API Key", use_container_width=True):
-    if not api_key:
-        st.sidebar.error("⚠️ Cole sua API Key no campo acima antes de testar!")
-    else:
-        with st.sidebar.spinner("Verificando chave no Google AI Studio..."):
-            sucesso, mensagem = testar_conexao_api(api_key)
-            if sucesso:
-                st.sidebar.success(mensagem)
-            else:
-                st.sidebar.error(mensagem)
+# ==============================================================================
+# 1. FUNÇÃO DE TESTE DE CONEXÃO (DEVE FICAR ANTES DA BARRA LATERAL)
+# ==============================================================================
+def testar_conexao_api(api_key):
+  """Testa se a API Key está ativa e funcionando com o modelo oficial gemini-2.0-flash."""
+  if not HAS_GENAI:
+    return (
+        False,
+        '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
+    )
 
-st.sidebar.markdown("---")
-st.sidebar.header("📌 Parâmetros da Aula")
-componente_sel = st.sidebar.selectbox("Componente Curricular", ["História", "Geografia", "Filosofia", "Sociologia"])
-ano_serie_sel = st.sidebar.selectbox("Ano / Série", ["8º Ano (EF)", "1ª Série (EM)", "2ª Série (EM)", "3ª Série (EM)"])
-trimestre_sel = st.sidebar.selectbox("Trimestre", ["1º Trimestre", "2º Trimestre", "3º Trimestre"])
+  try:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model='gemini-2.0-flash',
+        contents="Responda apenas 'OK'.",
+        config=types.GenerateContentConfig(temperature=0.1),
+    )
+    if response.text:
+      return (
+          True,
+          '✅ Conexão bem-sucedida com a Gemini API! (Modelo: gemini-2.0-flash)',
+      )
+    return False, '❌ A API não retornou resposta.'
+  except Exception as e:
+    erro_str = str(e)
+    if '429' in erro_str or 'RESOURCE_EXHAUSTED' in erro_str:
+      return (
+          False,
+          '⚠️ Chave válida, mas cota por minuto excedida (Erro 429). Aguarde'
+          ' 60s.',
+      )
+    elif 'API_KEY_INVALID' in erro_str or '403' in erro_str or '400' in erro_str:
+      return (
+          False,
+          '❌ API Key inválida. Verifique a chave gerada no Google AI Studio.',
+      )
+    else:
+      return False, f'❌ Erro ao testar conexão: {erro_str[:120]}'
+
+
+# ==============================================================================
+# 2. BARRA LATERAL (SIDEBAR)
+# ==============================================================================
+st.sidebar.header('⚙️ Configurações & API')
+api_key = st.sidebar.text_input(
+    'Chave API Gemini (Google AI)',
+    type='password',
+    help='Insira sua chave do Google AI Studio',
+)
+
+if st.sidebar.button('🔍 Testar Conexão da API Key', use_container_width=True):
+  if not api_key:
+    st.sidebar.error('⚠️ Cole sua API Key no campo acima antes de testar!')
+  else:
+    with st.sidebar.spinner('Verificando chave no Google AI Studio...'):
+      sucesso, mensagem = testar_conexao_api(api_key)
+      if sucesso:
+        st.sidebar.success(mensagem)
+      else:
+        st.sidebar.error(mensagem)
+
+st.sidebar.markdown('---')
+st.sidebar.header('📌 Parâmetros da Aula')
+componente_sel = st.sidebar.selectbox(
+    'Componente Curricular', ['História', 'Geografia', 'Filosofia', 'Sociologia']
+)
+ano_serie_sel = st.sidebar.selectbox(
+    'Ano / Série',
+    ['8º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'],
+)
+trimestre_sel = st.sidebar.selectbox(
+    'Trimestre', ['1º Trimestre', '2º Trimestre', '3º Trimestre']
+)
 # ==============================================================================
 # 3. ABA 1: PLANO DE AULA & AULA DIALOGADA (COL1 E COL2)
 # ==============================================================================
