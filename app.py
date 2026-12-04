@@ -368,8 +368,8 @@ with aba1:
     with col2:
         st.markdown('### 🗣️ 2. Roteiro Dialogado, Quadro & RCO')
 
-        if btn_gerar_aba1:
-            prompt_aba1 = f"""
+if btn_gerar_aba1:
+          prompt_aba1 = f"""
 Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
 NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais pesquisadas no Google.
 
@@ -402,52 +402,60 @@ Forneça a resposta dividida EXATAMENTE nestas 3 seções:
 (Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO).
 """
 
-            with st.spinner('Conectando à Gemini API com suporte a fallback...'):
-                resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
+          with st.spinner('Conectando à Gemini API com suporte a fallback...'):
+            resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-                if erro:
-                    st.warning(erro)
-                    st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
-                    sec1 = (
-                        "**Momento Inicial (10 min)**: O professor exibe a imagem de uma manufatura e de uma fábrica a vapor.\n\n"
-                        "**Diálogo Mediado**:\n"
-                        "• **[Professor]**: 'Pessoal, ao olhar para a fábrica do século XIX, qual a principal diferença no ritmo de trabalho comparado ao campo?'\n"
-                        "• **[Alunos (Resposta Esperada)]**: 'No campo dependia do sol e das estações. Na fábrica, quem dita o ritmo é a máquina e o relógio.'\n"
-                        "• **[Professor]**: 'Exatamente! Isso é a disciplina do tempo no capitalismo industrial. E como ficavam as condições dos operários?'\n"
-                        "• **[Alunos (Resposta Esperada)]**: 'Trabalhavam muitas horas, em locais insalubres e recebendo baixos salários.'"
-                    )
-                    sec2 = (
-                        "REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n"
-                        "1. Pioneirismo Inglês: Carvão, ferro, capital acumulado e cercamentos.\n"
-                        "2. Mudança no Processo: Manufatura ➔ Maquinofatura.\n"
-                        "3. Nova Estrutura Social: Burguesia Industrial vs. Proletariado Operário.\n"
-                        "4. Resistência Operária: Ludismo e Cartismo."
-                    )
-                    sec3 = (
-                        "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
-                        "a transição da manufatura para a maquinofatura, a introdução da disciplina fabril e as primeiras formas de organização operária."
-                    )
-                else:
-          partes = resposta_txt.split('---SECAO')
-          sec1 = (
-              partes[1].replace('1---', '').strip()
-              if len(partes) > 1
-              else resposta_txt
-          )
-          sec2 = (
-              partes[2].replace('2---', '').strip()
-              if len(partes) > 2
-              else 'Texto do quadro gerado.'
-          )
-          sec3 = (
-              partes[3].replace('3---', '').strip()
-              if len(partes) > 3
-              else 'Registro RCO gerado.'
-          )
+            if erro:
+              st.warning(erro)
+              st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
+              sec1 = (
+                  '**Momento Inicial (10 min)**: O professor exibe a imagem'
+                  ' de uma manufatura e de uma fábrica a vapor.\n\n**Diálogo'
+                  " Mediado**:\n• **[Professor]**: 'Pessoal, ao olhar para a"
+                  ' fábrica do século XIX, qual a principal diferença no ritmo'
+                  " de trabalho comparado ao campo?'\n• **[Alunos (Resposta"
+                  " Esperada)]**: 'No campo dependia do sol e das estações. Na"
+                  ' fábrica, quem dita o ritmo é a máquina e o'
+                  " relógio.'\n• **[Professor]**: 'Exatamente! Isso é a"
+                  ' disciplina do tempo no capitalismo industrial. E como'
+                  " ficavam as condições dos operários?'\n• **[Alunos"
+                  " (Resposta Esperada)]**: 'Trabalhavam muitas horas, em"
+                  " locais insalubres e recebendo baixos salários.'"
+              )
+              sec2 = (
+                  'REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n1. Pioneirismo'
+                  ' Inglês: Carvão, ferro, capital acumulado e cercamentos.\n2.'
+                  ' Mudança no Processo: Manufatura ➔ Maquinofatura.\n3. Nova'
+                  ' Estrutura Social: Burguesia Industrial vs. Proletariado'
+                  ' Operário.\n4. Resistência Operária: Ludismo e Cartismo.'
+              )
+              sec3 = (
+                  'Desenvolvimento do conteúdo sobre a Revolução Industrial,'
+                  ' abordando o pioneirismo inglês, a transição da manufatura'
+                  ' para a maquinofatura, a introdução da disciplina fabril e'
+                  ' as primeiras formas de organização operária.'
+              )
+            else:
+              partes = resposta_txt.split('---SECAO')
+              sec1 = (
+                  partes[1].replace('1---', '').strip()
+                  if len(partes) > 1
+                  else resposta_txt
+              )
+              sec2 = (
+                  partes[2].replace('2---', '').strip()
+                  if len(partes) > 2
+                  else 'Texto do quadro gerado.'
+              )
+              sec3 = (
+                  partes[3].replace('3---', '').strip()
+                  if len(partes) > 3
+                  else 'Registro RCO gerado.'
+              )
 
-                st.session_state['aba1_sec1'] = sec1
-                st.session_state['aba1_sec2'] = sec2
-                st.session_state['aba1_sec3'] = sec3
+            st.session_state['aba1_sec1'] = sec1
+            st.session_state['aba1_sec2'] = sec2
+            st.session_state['aba1_sec3'] = sec3
 
         if 'aba1_sec1' in st.session_state:
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
