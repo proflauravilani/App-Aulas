@@ -159,11 +159,18 @@ def criar_docx_profissional(
   h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
   h1.runs[0].font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
 
-  p_conteudo = doc.add_paragraph()
-  p_conteudo.paragraph_format.space_after = Pt(12)
-  r_cont = p_conteudo.add_run(conteudo_detalhado)
-  r_cont.font.name = 'Calibri'
-  r_cont.font.size = Pt(11)
+  for linha in conteudo_detalhado.split('\n'):
+      if not linha.strip():
+          continue
+      p_conteudo = doc.add_paragraph()
+      p_conteudo.paragraph_format.space_after = Pt(6)
+      partes = linha.split('**')
+      for i, parte in enumerate(partes):
+          r = p_conteudo.add_run(parte)
+          r.font.name = 'Calibri'
+          r.font.size = Pt(11)
+          if i % 2 == 1:
+              r.bold = True
 
   # Seção 2: Texto para o Quadro
   h2 = doc.add_heading('2. Esquema para Registro no Quadro (Lousa)', level=1)
