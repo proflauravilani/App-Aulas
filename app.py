@@ -232,5 +232,3 @@ with aba3:
                     st.error(f"Erro ao gerar conteúdo POLIS: {e}")
         else:
             st.warning("Preencha a Chave API na barra lateral e as informações da missão.")
-
-    return buf
