@@ -250,7 +250,7 @@ st.set_page_config(
 st.title('📚 Plataforma de Gestão Pedagógica - CHSA & RCO')
 st.markdown(
     '**Ciências Humanas e Sociais Aplicadas** | Integração BNCC, CREP-PR, IA'
-    ' Gemini 2.5-Flash & DOCX'
+    ' Gemini 3.5-Flash-Lite & DOCX'
 )
 
 # BARRA LATERAL (SIDEBAR)
@@ -320,7 +320,7 @@ with aba1:
     )
 
     btn_gerar_aba1 = st.button(
-        '🚀 Gerar Aula Dialogada & RCO (Gemini 2.5-Flash)',
+        '🚀 Gerar Aula Dialogada & RCO (Gemini 3.5-Flash-Lite)',
         type='primary',
         use_container_width=True,
     )
@@ -363,7 +363,7 @@ with aba1:
             """
 
       with st.spinner(
-          'Conectando à Gemini API 2.5-Flash com Busca Google...'
+          'Conectando à Gemini API 3.5-Flash-Lite com Busca Google...'
       ):
         resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
