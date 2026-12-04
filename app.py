@@ -258,7 +258,8 @@ st.sidebar.header('⚙️ Configurações & API')
 api_key = st.sidebar.text_input(
     'Chave API Gemini (Google AI)',
     type='password',
-    help='Insira sua chave do Google AI Studio',
+    value=st.secrets.get('GEMINI_API_KEY', ''),
+    help='Puxada automaticamente dos Secrets ou digite aqui',
 )
 
 st.sidebar.markdown('---')
@@ -329,33 +330,36 @@ with aba1:
 
     if btn_gerar_aba1:
       prompt_aba1 = f"""
-            Você é um especialista pedagógico em Ciências Humanas e Sociais Aplicadas.
-            Crie um plano pedagógico completo e detalhado para a seguinte aula:
+            Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
+            NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais pesquisadas no Google.
+
+            DADOS DA AULA:
             - Componente: {componente_sel} ({ano_serie_sel})
             - Trimestre: {trimestre_sel}
             - Tema: {tema_aula}
             - Habilidade: {hab_codigo}
             - Objeto de Conhecimento: {obj_conhecimento}
-            - Duração: {duracao_min} minutos
             - Metodologias: {', '.join(metodologia_pref)}
 
+            REGRAS OBRIGATÓRIAS:
+            1. Escreva o roteiro dividido por blocos de tempo (Abertura e Curiosidade; Explicação Dialogada Parte 1; Explicação Dialogada Parte 2; Debate/Investigação; Fechamento).
+            2. Inclua NO MÍNIMO 12 falas longas e naturais do Professor (explicando conceitos com analogias do cotidiano dos jovens e dados reais).
+            3. Após CADA pergunta do professor, escreva: 'Espaço para a resposta dos alunos: (Espera-se que...)'.
+            4. Indique o momento exato de passar o esquema no quadro.
+
             Forneça a resposta dividida EXATAMENTE nestas 3 seções:
-            
+
             ---SECAO1---
-            ### 1. Roteiro de Aula Dialogada (Passo a Passo)
-            - **Momento Inicial / Problematização (10 min)**: Pergunta disparadora.
-            - **Desenvolvimento & Fala do Professor e Resposta Esperada dos Alunos**:
-              * [Professor]: "..."
-              * [Alunos (Resposta Esperada)]: "..."
-              (Repita este diálogo para os conceitos centrais).
-            
+            ### 1. Roteiro Integral de Aula Dialogada (Frase a Frase)
+            (Escreva aqui todas as falas longas do professor, as curiosidades/dados reais e os espaços de resposta dos alunos).
+
             ---SECAO2---
             ### 2. Texto para o Quadro (Esquema Sintético para a Lousa)
-            (Escreva o resumo em tópicos e esquemas que o professor deve copiar na lousa).
-            
+            (Escreva o resumo estruturado em tópicos claros para os alunos copiarem no caderno).
+
             ---SECAO3---
             ### 3. Registro RCO (Registro de Classe Online)
-            (Forneça a síntese oficial objetiva para copiar e colar no RCO/Diário de Classe).
+            (Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO).
             """
 
       with st.spinner(
