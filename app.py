@@ -1,4 +1,3 @@
-```python
 import io
 import re
 import time
@@ -688,4 +687,3 @@ Estruture a resposta em:
 """)
             else:
                 st.markdown(txt_proj)
-```
