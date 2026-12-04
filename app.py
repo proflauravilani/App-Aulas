@@ -368,7 +368,7 @@ with aba1:
               ' campo dependia do sol e das estações. Na fábrica, quem dita o'
               " ritmo é a máquina e o relógio.'\n• **[Professor]**:"
               " 'Exatamente! Isso é a disciplina do tempo no capitalismo"
-              ' industrial. E como ficavam as condições dos operários?'\n•'
+              ' industrial. E como ficavam as condições dos operários?'
               " **[Alunos (Resposta Esperada)]**: 'Trabalhavam muitas horas, em"
               " locais insalubres e recebendo baixos salários.'"
           )
