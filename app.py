@@ -245,11 +245,14 @@ def gerar_conteudo_gemini(prompt, api_key):
         )
         return response.text, None
       except Exception as inner_e:
-        if '429' in str(inner_e) or 'RESOURCE_EXHAUSTED' in str(inner_e):
-          continue  # Se estourar a cota de um modelo, tenta o próximo da lista
+        if (
+            '429' in str(inner_e)
+            or 'RESOURCE_EXHAUSTED' in str(inner_e)
+            or '404' in str(inner_e)
+        ):
+          continue  # Pula para o próximo modelo se estourar cota ou não existir
         else:
           raise inner_e
-
     return (
         None,
         '⚠️ Limite de cota atingido (Erro 429). Aguarde cerca de 1 minuto antes'
