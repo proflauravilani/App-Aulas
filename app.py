@@ -91,7 +91,7 @@ def criar_docx(titulo, texto, img_bytes=None):
             if "Inclusao_PEI_PDI" in xls.sheet_names:
                 df_pei = pd.read_excel(xls, "Inclusao_PEI_PDI")
 
-df_pei = pd.DataFrame()
+df_pei = df_pei if 'df_pei' in locals() else pd.DataFrame()
 st.title("📚 Gerador Pedagógico Inteligente (Seed-PR)")
 aba1, aba2, aba3 = st.tabs(["📝 Plano de Aula & RCO", "📄 Avaliações & Adaptação PAEE", "🏛️ Jogo POLIS (Missões & Gazeta)"])
 
