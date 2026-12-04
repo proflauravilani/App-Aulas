@@ -609,7 +609,7 @@ Forneça a resposta dividida EXATAMENTE nestas 4 seções:
             st.info(st.session_state.get('aba1_sec3', 'Mídias indisponíveis.'))
 
             st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
-            st.success(st.session_state['aba1_sec4'])
+            st.success(st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')))
 
             docx_bytes = criar_docx_profissional(
                 titulo=tema_aula,
