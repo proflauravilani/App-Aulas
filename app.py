@@ -4,54 +4,49 @@ import os, io, re, requests, feedparser
 from docx import Document
 from docx.shared import Inches
 from google import genai
-from google.genai import types
 from youtube_transcript_api import YouTubeTranscriptApi
 
 st.set_page_config(page_title="Gerador Pedagógico Seed-PR", page_icon="📚", layout="wide")
 
 @st.cache_data
-def carregar_csv_seguro(nome_arquivo):
-    if not os.path.exists(nome_arquivo):
-        return pd.DataFrame()
-    for sep in [",", ";"]:
-        try:
-            df = pd.read_csv(nome_arquivo, sep=sep, on_bad_lines="skip")
-            if len(df.columns) > 1:
-                return df
-        except Exception:
-            pass
-    return pd.DataFrame()
+def carregar_bases():
+    plan = pd.read_csv("planejamento_anual.csv") if os.path.exists("planejamento_anual.csv") else pd.DataFrame()
+    crep_em = pd.read_csv("crep_pr_humanas_em.csv", sep=";") if os.path.exists("crep_pr_humanas_em.csv") else pd.DataFrame()
+    crep_ef = pd.read_csv("crep_pr_historia_anos_finais_2025.csv") if os.path.exists("crep_pr_historia_anos_finais_2025.csv") else pd.DataFrame()
+    bncc_ef = pd.read_csv("habilidades-ef.csv") if os.path.exists("habilidades-ef.csv") else pd.DataFrame()
+    bncc_em = pd.read_csv("habilidades-em.csv") if os.path.exists("habilidades-em.csv") else pd.DataFrame()
+    return plan, crep_em, crep_ef, bncc_ef, bncc_em
 
-df_plan = carregar_csv_seguro("planejamento_anual.csv")
-df_crep_ef = carregar_csv_seguro("crep_pr_historia_anos_finais_2025.csv")
-df_crep_em = carregar_csv_seguro("crep_pr_humanas_em.csv")
-df_bncc_ef = carregar_csv_seguro("habilidades-ef.csv")
-df_bncc_em = carregar_csv_seguro("habilidades-em.csv")
+df_plan_anual, df_crep_em, df_crep_ef, df_bncc_ef, df_bncc_em = carregar_bases()
 
-def buscar_curriculo_relacionado(disc, serie, conteudo, objetivo):
-    trechos = []
-    palavras = [p.lower() for p in re.findall(r"\w+", f"{conteudo} {objetivo}") if len(p) > 4]
-    codigos = re.findall(r"(?:EF|EM)\d+[A-Z]+\d+", f"{conteudo} {objetivo}")
-    
-    # Busca no CREP
-    df_c = df_crep_ef if "Ano" in serie and ("8" in serie or "9" in serie or "6" in serie or "7" in serie) else df_crep_em
-    if not df_c.empty:
-        txt_c = df_c.astype(str).agg(" | ".join, axis=1)
-        for linha in txt_c:
-            if any(c in linha for c in codigos) or sum(1 for p in palavras if p in linha.lower()) >= 2:
-                trechos.append(f"[CREP-PR]: {linha[:450]}")
-                if len(trechos) >= 3: break
+def cruzar_bncc_crep(disc, serie, trim, conteudo, objetivo):
+    achados = []
+    palavras = [p.lower() for p in re.findall(r'\w+', f"{conteudo} {objetivo}") if len(p) > 4]
+    if "Ano" in serie:
+        if not df_crep_ef.empty:
+            f = df_crep_ef[(df_crep_ef["Ano"].str.lower() == serie.lower()) & (df_crep_ef["Trimestre"].str.lower() == trim.lower())]
+            for _, r in f.iterrows():
+                if any(p in str(r["Objetos_Conhecimento_PR"]).lower() or p in str(r["Habilidade"]).lower() for p in palavras):
+                    achados.append(f"• [CREP-PR / {r['Codigo_BNCC']}]: {r['Habilidade']} (Objeto: {r['Objetos_Conhecimento_PR']})")
+    else:
+        if not df_crep_em.empty:
+            f = df_crep_em[(df_crep_em["Componente"].str.lower() == disc.lower()) & (df_crep_em["Ano_Serie"].str.lower() == serie.lower())]
+            for _, r in f.iterrows():
+                if any(p in str(r["Objeto_Conhecimento"]).lower() for p in palavras):
+                    achados.append(f"• [CREP-PR EM / {r['Codigo_Habilidade']}]: {r['Objetivo_Aprendizagem']} (Objeto: {r['Objeto_Conhecimento']})")
+    return "\n".join(achados[:4])
 
-    # Busca na BNCC
-    df_b = df_bncc_ef if "Ano" in serie and ("8" in serie or "9" in serie or "6" in serie or "7" in serie) else df_bncc_em
-    if not df_b.empty:
-        txt_b = df_b.astype(str).agg(" | ".join, axis=1)
-        for linha in txt_b:
-            if any(c in linha for c in codigos) or sum(1 for p in palavras if p in linha.lower()) >= 2:
-                trechos.append(f"[BNCC]: {linha[:450]}")
-                if len(trechos) >= 6: break
-
-    return "\n".join(trechos) if trechos else "Alinhar às competências gerais de Ciências Humanas (BNCC/CREP-PR)."
+def gerar_planilha_modelo():
+    buffer = io.BytesIO()
+    df_pei = pd.DataFrame([
+        {"Turma": "8º Ano B", "Condicao_Laudo": "TEA Nível 1", "Estrategias_PEI_PDI": "Enunciados curtos e diretos, evitar duplo sentido, previsibilidade da rotina e apoio visual."},
+        {"Turma": "9º Ano A", "Condicao_Laudo": "TDAH", "Estrategias_PEI_PDI": "Dividir a aula em blocos de 15 minutos, destacar palavras-chave em negrito e dar função prática nas dinâmicas."},
+        {"Turma": "2ª Série B", "Condicao_Laudo": "Deficiência Intelectual", "Estrategias_PEI_PDI": "Focar no conceito central, usar associação visual e reduzir alternativas de prova para 3 opções."}
+    ])
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        df_pei.to_excel(writer, sheet_name="Inclusao_PEI_PDI", index=False)
+    buffer.seek(0)
+    return buffer
 
 def buscar_rss(url_rss, termo):
     try:
@@ -65,8 +60,8 @@ def buscar_yt(url_video):
     try:
         m = re.search(r"(?:v=|\/)([0-9A-Za-z_-]{11}).*", url_video)
         if not m: return ""
-        tr = YouTubeTranscriptApi.get_transcript(m.group(1), languages=["pt", "pt-BR"])
-        return " ".join([t["text"] for t in tr])[:4000]
+        tr = YouTubeTranscriptApi.get_transcript(m.group(1), languages=['pt', 'pt-BR'])
+        return " ".join([t['text'] for t in tr])[:4000]
     except Exception as e:
         return f"Erro legenda YouTube: {e}"
 
@@ -81,6 +76,8 @@ def criar_docx(titulo, texto, img_bytes=None):
     buf = io.BytesIO()
     doc.save(buf)
     buf.seek(0)
+    return buf
+
     with st.sidebar:
         st.header("⚙️ Configurações & Base")
         api_key = st.text_input("Chave API Gemini", type="password", value=st.secrets.get("GEMINI_API_KEY", ""))
