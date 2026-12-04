@@ -1,6 +1,8 @@
 import io
+import os
 import re
 import time
+import pandas as pd
 import streamlit as st
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -17,8 +19,97 @@ try:
 except ImportError:
     HAS_GENAI = False
 
+
 # ==============================================================================
-# 1. FUNÇÕES AUXILIARES & GERADOR DE DOCX PROFISSIONAL
+# 1. FUNÇÃO DE LEITURA E CARREGAMENTO DE CSVs (BNCC, CREP & PLANEJAMENTO)
+# ==============================================================================
+
+@st.cache_data
+def carregar_dados_curriculo():
+    """Busca e carrega arquivos CSV do currículo (habilidades e planejamentos)
+
+    em diretórios locais do projeto ou /workspace/
+    """
+    diretorios = ['.', '/workspace/knowledge', '/workspace/artifacts', './knowledge', './artifacts']
+    arquivos_encontrados = {}
+
+    for d in diretorios:
+        if not os.path.exists(d):
+            continue
+        for fname in os.listdir(d):
+            if fname.endswith('.csv') and fname not in arquivos_encontrados:
+                fpath = os.path.join(d, fname)
+                try:
+                    try:
+                        df = pd.read_csv(fpath)
+                        if len(df.columns) == 1 and ';' in str(df.columns[0]):
+                            df = pd.read_csv(fpath, sep=';')
+                    except Exception:
+                        df = pd.read_csv(fpath, sep=';')
+                    arquivos_encontrados[fname] = df
+                except Exception:
+                    pass
+    return arquivos_encontrados
+
+
+def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
+    """Filtra as tabelas carregadas para oferecer opções pré-cadastradas no menu da Aula do Dia."""
+    opcoes = []
+
+    for fname, df in dfs.items():
+        cols_lower = [str(c).lower() for c in df.columns]
+
+        # Formato Planejamento de Aulas
+        if 'conteudo' in cols_lower or 'conteúdo' in cols_lower:
+            df_temp = df.copy()
+            df_temp.columns = [str(c).lower() for c in df_temp.columns]
+
+            if 'disciplina' in df_temp.columns and componente:
+                df_temp = df_temp[df_temp['disciplina'].astype(str).str.contains(componente[:4], case=False, na=False)]
+
+            for _, row in df_temp.iterrows():
+                tema = str(row.get('conteudo', row.get('conteúdo', ''))).strip()
+                obj = str(row.get('objetivo', row.get('objeto_conhecimento', ''))).strip()
+                hab = str(row.get('codigo_habilidade', row.get('habilidade', 'EF08HI01 / EM13CHS401'))).strip()
+                if tema and tema != 'nan':
+                    opcoes.append({
+                        'label': f"Aula: {tema}",
+                        'tema': tema,
+                        'habilidade': hab,
+                        'objeto': obj
+                    })
+
+        # Formato Habilidades BNCC / CREP
+        elif 'codigo' in cols_lower and ('texto' in cols_lower or 'objetos_conhecimento' in cols_lower):
+            df_temp = df.copy()
+            df_temp.columns = [str(c).lower() for c in df_temp.columns]
+
+            for _, row in df_temp.iterrows():
+                cod = str(row.get('codigo', '')).strip()
+                txt = str(row.get('texto', '')).strip()
+                obj = str(row.get('objetos_conhecimento', row.get('unidade_tematica', txt))).strip()
+
+                if cod and cod != 'nan':
+                    opcoes.append({
+                        'label': f"[{cod}] {txt[:70]}...",
+                        'tema': f"Estudo da Habilidade {cod}: {txt[:60]}",
+                        'habilidade': cod,
+                        'objeto': obj if obj != 'nan' else txt
+                    })
+
+    if not opcoes:
+        opcoes.append({
+            'label': 'Aula Padrão: A Revolução Industrial e a Reorganização do Trabalho',
+            'tema': 'A Revolução Industrial e a Reorganização do Trabalho',
+            'habilidade': 'EM13CHS401 / EF08HI03',
+            'objeto': 'Mudanças no processo produtivo, pioneirismo inglês e emergência da classe operária.'
+        })
+
+    return opcoes
+
+
+# ==============================================================================
+# 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
 # ==============================================================================
 
 def set_cell_background(cell, fill_hex):
@@ -26,6 +117,7 @@ def set_cell_background(cell, fill_hex):
     tcPr = cell._element.get_or_add_tcPr()
     shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
     tcPr.append(shd)
+
 
 def set_cell_margins(cell, top=140, bottom=140, left=200, right=200):
     """Define margens internas (padding) para célula da tabela."""
@@ -39,6 +131,7 @@ def set_cell_margins(cell, top=140, bottom=140, left=200, right=200):
         f'</w:tcMar>'
     )
     tcPr.append(tcMar)
+
 
 def add_callout_box(doc, title, text_content, border_color='1B365D', bg_color='F0F4F8'):
     """Cria uma caixa de destaque (callout) elegante no Word."""
@@ -59,7 +152,7 @@ def add_callout_box(doc, title, text_content, border_color='1B365D', bg_color='F
     )
     tcPr.append(borders)
 
-    p = cell.paragraphs
+    p = cell.paragraphs[0]
     p.paragraph_format.space_before = Pt(4)
     p.paragraph_format.space_after = Pt(4)
 
@@ -76,12 +169,14 @@ def add_callout_box(doc, title, text_content, border_color='1B365D', bg_color='F
 
     doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
+
 def criar_docx_profissional(
     titulo, disciplina, ano_serie, trimestre, habilidade, objeto,
-    conteudo_detalhado, texto_quadro, registro_rco
+    conteudo_detalhado, texto_quadro, registro_rco, paee_info="", midias_info=""
 ):
     """Gera um arquivo .docx profissional e padronizado contendo o Plano de Aula,
-    Roteiro Dialogado, Texto de Quadro e Registro RCO.
+
+    Roteiro Dialogado, Texto de Quadro, Registro RCO, Adaptações PAEE e Mídias.
     """
     doc = Document()
 
@@ -93,13 +188,13 @@ def criar_docx_profissional(
 
     p_header = doc.add_paragraph()
     p_header.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r_sub = p_header.add_run('SISTEMA DE ENSINO DE CIÊNCIAS HUMANAS E SOCIAIS APLICADAS\n')
+    r_sub = p_header.add_run('SISTEMA DE ENSINO DE CIÊNCIAS HUMANAS E SOCIAIS APLICADAS (SEED-PR)\n')
     r_sub.font.size = Pt(9)
     r_sub.font.bold = True
     r_sub.font.color.rgb = RGBColor(0x7F, 0x8C, 0x8D)
 
     r_main = p_header.add_run(f'PLANO DE AULA & ROTEIRO DIALOGADO\n{titulo.upper()}')
-    r_main.font.size = Pt(15)
+    r_main.font.size = Pt(14)
     r_main.font.bold = True
     r_main.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
     p_header.paragraph_format.space_after = Pt(12)
@@ -111,7 +206,7 @@ def criar_docx_profissional(
     meta_data = [
         [f'Componente Curricular: {disciplina}', f'Ano / Série: {ano_serie}'],
         [f'Trimestre: {trimestre}', f'Código Habilidade: {habilidade}'],
-        [f'Objeto de Conhecimento: {objeto}', 'Status RCO: Concluído / Alinhado'],
+        [f'Objeto de Conhecimento: {objeto[:50]}...', 'Status RCO: Concluído / Alinhado BNCC'],
     ]
 
     for row_idx, row in enumerate(meta_tbl.rows):
@@ -119,35 +214,36 @@ def criar_docx_profissional(
             cell.width = Inches(3.2)
             set_cell_background(cell, 'F2F4F8' if row_idx % 2 == 0 else 'FFFFFF')
             set_cell_margins(cell, top=100, bottom=100, left=150, right=150)
-            p = cell.paragraphs
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_after = Pt(2)
             r = p.add_run(meta_data[row_idx][col_idx])
             r.font.name = 'Calibri'
-            r.font.size = Pt(10)
-            if col_idx == 0 and 'Componente' in meta_data[row_idx][col_idx]:
-                r.bold = True
+            r.font.size = Pt(9.5)
 
-    doc.add_paragraph().paragraph_format.space_after = Pt(10)
+    doc.add_paragraph().paragraph_format.space_after = Pt(8)
 
+    # 1. Roteiro Pedagógico
     h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
     if h1.runs:
-        h1.runs.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+        h1.runs[0].font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
 
     for linha in conteudo_detalhado.split('\n'):
         if not linha.strip():
             continue
         p_conteudo = doc.add_paragraph()
-        p_conteudo.paragraph_format.space_after = Pt(6)
+        p_conteudo.paragraph_format.space_after = Pt(4)
         partes = linha.split('**')
         for i, parte in enumerate(partes):
             r = p_conteudo.add_run(parte)
             r.font.name = 'Calibri'
-            r.font.size = Pt(11)
+            r.font.size = Pt(10.5)
             if i % 2 == 1:
                 r.bold = True
 
+    # 2. Esquema para o Quadro
     h2 = doc.add_heading('2. Esquema para Registro no Quadro (Lousa)', level=1)
     if h2.runs:
-        h2.runs.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+        h2.runs[0].font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
     add_callout_box(
         doc,
         'TEXTO PARA O QUADRO DA AULA',
@@ -156,9 +252,36 @@ def criar_docx_profissional(
         bg_color='F0F4F8',
     )
 
-    h3 = doc.add_heading('3. Síntese para Registro no RCO (Diário de Classe)', level=1)
+    # 3. Adaptações PAEE / Inclusão (se houver)
+    if paee_info and paee_info.strip():
+        h_paee = doc.add_heading('3. Adaptações de Inclusão & Acessibilidade (PAEE/PEI)', level=1)
+        if h_paee.runs:
+            h_paee.runs[0].font.color.rgb = RGBColor(0xD3, 0x54, 0x00)
+        add_callout_box(
+            doc,
+            'ENCAMINHAMENTOS DE ACESSIBILIDADE E PEI/PDI',
+            paee_info,
+            border_color='D35400',
+            bg_color='FDF2E9',
+        )
+
+    # 4. Repertório Cultural & Mídias
+    if midias_info and midias_info.strip():
+        h_midia = doc.add_heading('4. Repertório Cultural & Multimídia (Filmes, Podcasts, YouTube e Imagens)', level=1)
+        if h_midia.runs:
+            h_midia.runs[0].font.color.rgb = RGBColor(0x29, 0x80, 0xB9)
+        add_callout_box(
+            doc,
+            'RECURSOS MULTIMÍDIA E CLASSIFICAÇÃO INDICATIVA',
+            midias_info,
+            border_color='2980B9',
+            bg_color='EBF5FB',
+        )
+
+    # 5. Registro RCO
+    h3 = doc.add_heading('5. Síntese para Registro no RCO (Diário de Classe)', level=1)
     if h3.runs:
-        h3.runs.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+        h3.runs[0].font.color.rgb = RGBColor(0x27, 0xAE, 0x60)
     add_callout_box(
         doc,
         'REGISTRO DE CLASSE ONLINE (RCO)',
@@ -172,105 +295,96 @@ def criar_docx_profissional(
     buffer.seek(0)
     return buffer
 
+
 # ==============================================================================
-# 2. FUNÇÕES DE CHAMADA E TESTE DA GEMINI API
+# 3. FUNÇÕES DE CHAMADA E TESTE DA GEMINI API (COM FALLBACK COMPLETO)
 # ==============================================================================
 
 def testar_conexao_api(api_key):
-  """Testa a conexão com a API utilizando a lista de modelos configurada."""
-  if not HAS_GENAI:
-    return (
-        False,
-        '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
-    )
+    """Testa a conexão com a API utilizando os modelos ativos e endpoint v1beta."""
+    if not HAS_GENAI:
+        return False, "⚠️ A biblioteca `google-genai` não está instalada no ambiente."
 
-  modelos_teste = [
-      'gemini-3.8-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-3.1-flash-lite',
-  ]
+    modelos_teste = [
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-1.5-flash'
+    ]
 
-  try:
-    client = genai.Client(
-        api_key=api_key, http_options={'api_version': 'v1beta'}
-    )
-    for modelo in modelos_teste:
-      try:
-        response = client.models.generate_content(
-            model=modelo,
-            contents="Responda apenas 'OK'.",
-            config=types.GenerateContentConfig(temperature=0.1),
-        )
-        if response.text:
-          return (
-              True,
-              f'✅ Conexão bem-sucedida! (Modelo: {modelo})',
-          )
-      except Exception as inner_e:
-        continue
-    return (
-        False,
-        '❌ Nenhum dos modelos respondeu. Verifique as permissões da chave.',
-    )
-  except Exception as e:
-    return False, f'❌ Erro ao testar conexão: {str(e)[:120]}'
+    try:
+        client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
+        for modelo in modelos_teste:
+            try:
+                response = client.models.generate_content(
+                    model=modelo,
+                    contents="Responda apenas 'OK'.",
+                    config=types.GenerateContentConfig(temperature=0.1)
+                )
+                if response.text:
+                    return True, f"✅ Conexão bem-sucedida! (Modelo ativo: {modelo})"
+            except Exception:
+                continue
+        return False, "❌ Nenhum dos modelos respondeu. Verifique sua chave no Google AI Studio."
+    except Exception as e:
+        return False, f"❌ Erro ao testar conexão: {str(e)[:120]}"
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-  """Gerador de conteúdo configurado com a lista atualizada de modelos."""
-  if not api_key:
-    return (
-        None,
-        '⚠️ Chave de API não inserida. Digite a sua API Key na barra lateral.',
-    )
+    """Realiza a chamada à Gemini API utilizando os modelos solicitados com suporte a fallback."""
+    if not api_key:
+        return None, "⚠️ Chave de API não inserida. Digite a sua API Key na barra lateral."
 
-  if not HAS_GENAI:
-    return (
-        None,
-        '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
-    )
+    if not HAS_GENAI:
+        return None, "⚠️ A biblioteca `google-genai` não está instalada no ambiente."
 
-  # Lista de modelos atualizada conforme solicitado
-  modelos = [
-      'gemini-3.8-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-3.1-flash-lite',
-  ]
+    modelos = [
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-1.5-flash'
+    ]
 
-  client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
-  ultimo_erro = ''
+    client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
+    ultimo_erro = ""
 
-  for modelo in modelos:
-    # Tentativa 1: Com busca ativa (grounding)
-    try:
-      response = client.models.generate_content(
-          model=modelo,
-          contents=prompt,
-          config=types.GenerateContentConfig(
-              tools=[{'google_search': {}}], temperature=0.7
-          ),
-      )
-      return response.text, None
-    except Exception as e1:
-      ultimo_erro = str(e1)
+    for modelo in modelos:
+        # 1ª Tentativa: Com busca ativa
+        try:
+            response = client.models.generate_content(
+                model=modelo,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    tools=[{'google_search': {}}],
+                    temperature=0.7
+                )
+            )
+            return response.text, None
+        except Exception as e1:
+            ultimo_erro = str(e1)
 
-    # Tentativa 2: Sem busca (fallback para otimização de cota)
-    try:
-      response = client.models.generate_content(
-          model=modelo,
-          contents=prompt,
-          config=types.GenerateContentConfig(temperature=0.7),
-      )
-      return response.text, None
-    except Exception as e2:
-      ultimo_erro = str(e2)
+        # 2ª Tentativa: Sem busca (fallback para economizar cota)
+        try:
+            response = client.models.generate_content(
+                model=modelo,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.7)
+            )
+            return response.text, None
+        except Exception as e2:
+            ultimo_erro = str(e2)
 
-  return None, f'Erro na chamada à API: {ultimo_erro}'
-        
+    return None, f"Erro na chamada à API: {ultimo_erro}"
+
+
 # ==============================================================================
-# 3. CONFIGURAÇÃO DA PÁGINA E BARRA LATERAL (SIDEBAR)
+# 4. CONFIGURAÇÃO DA PÁGINA E BARRA LATERAL (SIDEBAR)
 # ==============================================================================
 
 st.set_page_config(
@@ -281,6 +395,9 @@ st.set_page_config(
 
 st.title('📚 Plataforma de Gestão Pedagógica - CHSA & RCO')
 st.markdown('**Ciências Humanas e Sociais Aplicadas** | Integração BNCC, CREP-PR, IA Gemini & DOCX')
+
+# Carregar CSVs automaticamente no início da sessão
+dados_csv = carregar_dados_curriculo()
 
 st.sidebar.header('⚙️ Configurações & API')
 api_key = st.sidebar.text_input(
@@ -304,78 +421,108 @@ if st.sidebar.button('🔍 Testar Conexão da API Key', use_container_width=True
 st.sidebar.markdown('---')
 st.sidebar.header('📌 Parâmetros da Aula')
 componente_sel = st.sidebar.selectbox('Componente Curricular', ['História', 'Geografia', 'Filosofia', 'Sociologia'], key='sb_componente')
-ano_serie_sel = st.sidebar.selectbox('Ano / Série', ['8º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'], key='sb_ano_serie')
+ano_serie_sel = st.sidebar.selectbox('Ano / Série', ['8º Ano (EF)', '9º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'], key='sb_ano_serie')
 trimestre_sel = st.sidebar.selectbox('Trimestre', ['1º Trimestre', '2º Trimestre', '3º Trimestre'], key='sb_trimestre')
 
+# Faixa Etária e Classificação Indicativa Automática
+is_em = 'Série' in ano_serie_sel or 'EM' in ano_serie_sel
+classificacao_etaria = "14 a 16 anos (Ensino Médio)" if is_em else "12 a 14 anos (Ensino Fundamental Anos Finais)"
+
+# Status de carregamento de planilhas
+st.sidebar.markdown('---')
+st.sidebar.subheader('📊 Planilhas Conectadas')
+if dados_csv:
+    for name in dados_csv.keys():
+        st.sidebar.caption(f"✅ `{name}` ({len(dados_csv[name])} registros)")
+else:
+    st.sidebar.caption("ℹ️ Nenhuma planilha encontrada. Usando dados padrão.")
+
+
 # ==============================================================================
-# 4. ABAS DA APLICAÇÃO
+# 5. ABAS DA APLICAÇÃO
 # ==============================================================================
 
 aba1, aba2, aba3, aba4 = st.tabs([
     '📖 Aba 1: Plano & Aula Dialogada',
     '📝 Aba 2: Avaliações & PAEE',
-    '🏛️ Aba 3: Jogo POLIS',
+    '🏛️ Aba 3: Jogo POLIS (IA & Glide)',
     '🗓️ Aba 4: Projetos & Datas',
 ])
 
 # ------------------------------------------------------------------------------
-# ABA 1: PLANO DE AULA & AULA DIALOGADA
+# ABA 1: PLANO DE AULA & AULA DIALOGADA (COM CSV, PAEE E MÍDIAS)
 # ------------------------------------------------------------------------------
 with aba1:
-  st.subheader('📖 Gerador de Plano de Aula & Roteiro Dialogado com RCO')
-  col1, col2 = st.columns([1, 1.2])
+    st.subheader('📖 Gerador de Plano de Aula, Roteiro Dialogado, Mídias e RCO')
+    col1, col2 = st.columns([1, 1.2])
 
-  with col1:
-    st.markdown('### 📝 1. Definições da Aula')
-    tema_aula = st.text_input(
-        'Tema / Título da Aula',
-        value='A Revolução Industrial e a Reorganização do Trabalho',
-        key='input_tema_aula',
-    )
-    hab_codigo = st.text_input(
-        'Código da Habilidade (BNCC / CREP)',
-        value='EM13CHS401 / EF08HI03',
-        key='input_hab_codigo',
-    )
-    obj_conhecimento = st.text_area(
-        'Objeto de Conhecimento',
-        value=(
-            'Mudanças no processo produtivo, pioneirismo inglês e emergência'
-            ' da classe operária.'
-        ),
-        key='input_obj_conhecimento',
-    )
-    duracao_min = st.slider(
-        'Duração da Aula (minutos)', 45, 100, 50, key='slider_duracao'
-    )
+    with col1:
+        st.markdown('### 📝 1. Seleção da Aula do Dia & Planilhas')
 
-    metodologia_pref = st.multiselect(
-        'Metodologias Ativas e Recursos',
-        [
-            'Aula Dialogada',
-            'Análise de Fontes Históricas/Mapas',
-            'Debate em Grupos',
-            'Estudo de Caso',
-            'Pensamento Crítico',
-        ],
-        default=['Aula Dialogada', 'Análise de Fontes Históricas/Mapas'],
-        key='ms_metodologia',
-    )
+        # Menu Suspenso Conectado aos CSVs
+        aulas_disponiveis = obter_aulas_disponiveis(dados_csv, componente_sel, ano_serie_sel, trimestre_sel)
+        labels_aulas = [a['label'] for a in aulas_disponiveis] + ['[Personalizado] Inserir Tema Manualmente']
 
-    btn_gerar_aba1 = st.button(
-        '🚀 Gerar Aula Dialogada & RCO (Gemini API)',
-        type='primary',
-        use_container_width=True,
-        key='btn_gerar_aba1',
-    )
+        aula_selecionada = st.selectbox(
+            '📌 Selecione a Aula / Objeto de Conhecimento do Dia (via Planilhas):',
+            options=labels_aulas,
+            key='sb_aula_dia'
+        )
 
-  with col2:
-    st.markdown('### 🗣️ 2. Roteiro Dialogado, Quadro & RCO')
+        # Preenchimento automático dos campos
+        if aula_selecionada != '[Personalizado] Inserir Tema Manualmente':
+            dados_item = next(item for item in aulas_disponiveis if item['label'] == aula_selecionada)
+            val_tema = dados_item['tema']
+            val_hab = dados_item['habilidade']
+            val_obj = dados_item['objeto']
+        else:
+            val_tema = 'A Revolução Industrial e a Reorganização do Trabalho'
+            val_hab = 'EM13CHS401 / EF08HI03'
+            val_obj = 'Mudanças no processo produtivo, pioneirismo inglês e emergência da classe operária.'
 
-    if btn_gerar_aba1:
-      prompt_aba1 = f"""
+        tema_aula = st.text_input('Tema / Título da Aula', value=val_tema, key='input_tema_aula')
+        hab_codigo = st.text_input('Código da Habilidade (BNCC / CREP)', value=val_hab, key='input_hab_codigo')
+        obj_conhecimento = st.text_area('Objeto de Conhecimento / Objetivo', value=val_obj, key='input_obj_conhecimento')
+        duracao_min = st.slider('Duração da Aula (minutos)', 45, 100, 50, key='slider_duracao')
+
+        st.markdown('---')
+        st.markdown('### 🧩 2. Inclusão & Acessibilidade na Turma (PAEE / PEI / PDI)')
+        necessidades_paee_aba1 = st.multiselect(
+            'Estudantes com Necessidades Específicas na Turma:',
+            [
+                'TEA (Espectro Autista - Comunicação Objetiva e Visual)',
+                'TDAH (Tempo Fracionado / Pausas Ativas)',
+                'Deficiência Intelectual (Linguagem Concreta)',
+                'Baixa Visão / Deficiência Auditiva (Acessibilidade)',
+                'Altas Habilidades / Superdotação (Atividades Suplementares)',
+            ],
+            default=['TEA (Espectro Autista - Comunicação Objetiva e Visual)'],
+            key='ms_paee_aba1'
+        )
+        estrategias_pei_aba1 = st.text_area(
+            'Estratégias Específicas do PEI/PDI para esta Aula:',
+            value='Uso de organizadores visuais no quadro, antecipação da rotina e tempo estendido para cópia.',
+            key='ta_pei_aba1'
+        )
+
+        st.markdown('---')
+        st.markdown('### 🎬 3. Repertório Cultural & Mídias')
+        incluir_midias = st.checkbox('Gerar recomendações automáticas de Filmes, Podcasts (ex: História em Meia Hora) e YouTube (ex: Parabólica)', value=True, key='cb_incluir_midias')
+
+        btn_gerar_aba1 = st.button(
+            '🚀 Gerar Aula Dialogada, Mídias & RCO (Gemini API)',
+            type='primary',
+            use_container_width=True,
+            key='btn_gerar_aba1',
+        )
+
+    with col2:
+        st.markdown('### 🗣️ 4. Roteiro Dialogado, Quadro, Mídias & RCO')
+
+        if btn_gerar_aba1:
+            prompt_aba1 = f"""
 Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
-NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais pesquisadas no Google.
+NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
 
 DADOS DA AULA:
 - Componente: {componente_sel} ({ano_serie_sel})
@@ -383,15 +530,20 @@ DADOS DA AULA:
 - Tema: {tema_aula}
 - Habilidade: {hab_codigo}
 - Objeto de Conhecimento: {obj_conhecimento}
-- Metodologias: {', '.join(metodologia_pref)}
+- Classificação Indicativa Recomendada: {classificacao_etaria}
+
+INCLUSÃO PAEE / PEI DA TURMA:
+- Estudantes com: {', '.join(necessidades_paee_aba1)}
+- Orientação PEI/PDI: {estrategias_pei_aba1}
 
 REGRAS OBRIGATÓRIAS:
 1. Escreva o roteiro dividido por blocos de tempo (Abertura e Curiosidade; Explicação Dialogada Parte 1; Explicação Dialogada Parte 2; Debate/Investigação; Fechamento).
 2. Inclua NO MÍNIMO 12 falas longas e naturais do Professor (explicando conceitos com analogias do cotidiano dos jovens e dados reais).
 3. Após CADA pergunta do professor, escreva: 'Espaço para a resposta dos alunos: (Espera-se que...)'.
-4. Indique o momento exato de passar o esquema no quadro.
+4. Integre orientações práticas de acessibilidade do PEI durante as falas do professor.
+5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), 1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) e 1 Canal do YouTube (ex: Parabólica, Nostalgia).
 
-Forneça a resposta dividida EXATAMENTE nestas 3 seções:
+Forneça a resposta dividida EXATAMENTE nestas 4 seções:
 
 ---SECAO1---
 ### 1. Roteiro Integral de Aula Dialogada (Frase a Frase)
@@ -402,101 +554,93 @@ Forneça a resposta dividida EXATAMENTE nestas 3 seções:
 (Escreva o resumo estruturado em tópicos claros para os alunos copiarem no caderno).
 
 ---SECAO3---
-### 3. Registro RCO (Registro de Classe Online)
-(Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO).
+### 3. Repertório Cultural & Multimídia (Filmes, Podcasts, YouTube e Imagens)
+(Indique o Filme/Série com classificação indicativa, Episódio de Podcast, Canal de YouTube e 2 Sugestões de Imagens/Charges do Wikimedia Commons com legenda pedagógica).
+
+---SECAO4---
+### 4. Registro RCO (Registro de Classe Online)
+(Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO, incluindo nota de acessibilidade).
 """
 
-      with st.spinner('Conectando à Gemini API com suporte a fallback...'):
-        resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
+            with st.spinner('Conectando à Gemini API para criar a aula integral...'):
+                resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-        if erro:
-          st.warning(erro)
-          st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
-          sec1 = (
-              '**Momento Inicial (10 min)**: O professor exibe a imagem de uma'
-              ' manufatura e de uma fábrica a vapor.\n\n**Diálogo Mediado**:\n•'
-              " **[Professor]**: 'Pessoal, ao olhar para a fábrica do século"
-              ' XIX, qual a principal diferença no ritmo de trabalho comparado'
-              " ao campo?'\n• **[Alunos (Resposta Esperada)]**: 'No campo"
-              ' dependia do sol e das estações. Na fábrica, quem dita o ritmo é'
-              " a máquina e o relógio.'\n• **[Professor]**: 'Exatamente! Isso é"
-              ' a disciplina do tempo no capitalismo industrial. E como'
-              " ficavam as condições dos operários?'\n• **[Alunos (Resposta"
-              " Esperada)]**: 'Trabalhavam muitas horas, em locais insalubres"
-              " e recebendo baixos salários.'"
-          )
-          sec2 = (
-              'REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n1. Pioneirismo'
-              ' Inglês: Carvão, ferro, capital acumulado e cercamentos.\n2.'
-              ' Mudança no Processo: Manufatura ➔ Maquinofatura.\n3. Nova'
-              ' Estrutura Social: Burguesia Industrial vs. Proletariado'
-              ' Operário.\n4. Resistência Operária: Ludismo e Cartismo.'
-          )
-          sec3 = (
-              'Desenvolvimento do conteúdo sobre a Revolução Industrial,'
-              ' abordando o pioneirismo inglês, a transição da manufatura para a'
-              ' maquinofatura, a introdução da disciplina fabril e as primeiras'
-              ' formas de organização operária.'
-          )
+                if erro:
+                    st.warning(erro)
+                    st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
+                    sec1 = (
+                        "**Momento Inicial (10 min)**: O professor exibe a imagem de uma manufatura e de uma fábrica a vapor.\n\n"
+                        "**Diálogo Mediado**:\n"
+                        "• **[Professor]**: 'Pessoal, ao olhar para a fábrica do século XIX, qual a principal diferença no ritmo de trabalho comparado ao campo?'\n"
+                        "• **[Alunos (Resposta Esperada)]**: 'No campo dependia do sol e das estações. Na fábrica, quem dita o ritmo é a máquina e o relógio.'\n"
+                        "• **[Professor]**: 'Exatamente! Isso é a disciplina do tempo no capitalismo industrial. E como ficavam as condições dos operários?'\n"
+                        "• **[Alunos (Resposta Esperada)]**: 'Trabalhavam muitas horas, em locais insalubres e recebendo baixos salários.'"
+                    )
+                    sec2 = (
+                        "REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n"
+                        "1. Pioneirismo Inglês: Carvão, ferro, capital acumulado e cercamentos.\n"
+                        "2. Mudança no Processo: Manufatura ➔ Maquinofatura.\n"
+                        "3. Nova Estrutura Social: Burguesia Industrial vs. Proletariado Operário.\n"
+                        "4. Resistência Operária: Ludismo e Cartismo."
+                    )
+                    sec3 = (
+                        "🎬 Filme Sugerido: 'Tempos Modernos' (Classificação Livre) - Analisar a cena da esteira de produção.\n"
+                        "🎧 Podcast: 'História em Meia Hora' - Episódio: A Revolução Industrial.\n"
+                        "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
+                    )
+                    sec4 = (
+                        "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
+                        "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
+                    )
+                else:
+                    partes = resposta_txt.split('---SECAO')
+                    sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
+                    sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else 'Texto do quadro gerado.'
+                    sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else 'Repertório multimídia gerado.'
+                    sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else 'Registro RCO gerado.'
+
+                st.session_state['aba1_sec1'] = sec1
+                st.session_state['aba1_sec2'] = sec2
+                st.session_state['aba1_sec3'] = sec3
+                st.session_state['aba1_sec4'] = sec4
+
+        if 'aba1_sec1' in st.session_state:
+            st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
+            st.markdown(st.session_state['aba1_sec1'])
+
+            st.markdown('#### 📌 Texto para o Quadro')
+            st.code(st.session_state['aba1_sec2'], language='markdown')
+
+            st.markdown('#### 🎬 Repertório Cultural & Mídias')
+            st.info(st.session_state.get('aba1_sec3', 'Mídias indisponíveis.'))
+
+            st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
+            st.success(st.session_state['aba1_sec4'])
+
+            docx_bytes = criar_docx_profissional(
+                titulo=tema_aula,
+                disciplina=componente_sel,
+                ano_serie=ano_serie_sel,
+                trimestre=trimestre_sel,
+                habilidade=hab_codigo,
+                objeto=obj_conhecimento,
+                conteudo_detalhado=st.session_state['aba1_sec1'],
+                texto_quadro=st.session_state['aba1_sec2'],
+                registro_rco=st.session_state['aba1_sec4'],
+                paee_info=f"Estudantes PAEE: {', '.join(necessidades_paee_aba1)}\nEstratégias PEI: {estrategias_pei_aba1}",
+                midias_info=st.session_state.get('aba1_sec3', '')
+            )
+
+            st.download_button(
+                label='📥 Baixar Plano Completo em .DOCX Profissional',
+                data=docx_bytes,
+                file_name=f'Plano_Aula_{componente_sel}_{ano_serie_sel}.docx',
+                mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                use_container_width=True,
+                key='btn_download_docx_aba1',
+            )
         else:
-          partes = resposta_txt.split('---SECAO')
-          sec1 = (
-              partes[1].replace('1---', '').strip()
-              if len(partes) > 1
-              else resposta_txt
-          )
-          sec2 = (
-              partes[2].replace('2---', '').strip()
-              if len(partes) > 2
-              else 'Texto do quadro gerado.'
-          )
-          sec3 = (
-              partes[3].replace('3---', '').strip()
-              if len(partes) > 3
-              else 'Registro RCO gerado.'
-          )
-
-        st.session_state['aba1_sec1'] = sec1
-        st.session_state['aba1_sec2'] = sec2
-        st.session_state['aba1_sec3'] = sec3
-
-    if 'aba1_sec1' in st.session_state:
-      st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
-      st.markdown(st.session_state['aba1_sec1'])
-
-      st.markdown('#### 📌 Texto para o Quadro')
-      st.code(st.session_state['aba1_sec2'], language='markdown')
-
-      st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
-      st.success(st.session_state['aba1_sec3'])
-
-      docx_bytes = criar_docx_profissional(
-          titulo=tema_aula,
-          disciplina=componente_sel,
-          ano_serie=ano_serie_sel,
-          trimestre=trimestre_sel,
-          habilidade=hab_codigo,
-          objeto=obj_conhecimento,
-          conteudo_detalhado=st.session_state['aba1_sec1'],
-          texto_quadro=st.session_state['aba1_sec2'],
-          registro_rco=st.session_state['aba1_sec3'],
-      )
-
-      st.download_button(
-          label='📥 Baixar Plano Completo em .DOCX Profissional',
-          data=docx_bytes,
-          file_name=f'Plano_Aula_{componente_sel}_{ano_serie_sel}.docx',
-          mime=(
-              'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          ),
-          use_container_width=True,
-          key='btn_download_docx_aba1',
-      )
-    else:
-      st.info(
-          '👈 Preencha as definições na Coluna 1 e clique em "Gerar Aula'
-          ' Dialogada" para visualizar o roteiro.'
-      )
+            st.info('👈 Preencha as definições na Coluna 1 e clique em "Gerar Aula Dialogada" para visualizar o roteiro.')
 
 # ------------------------------------------------------------------------------
 # ABA 2: AVALIAÇÕES & ADAPTAÇÕES PAEE
@@ -578,11 +722,11 @@ Escreva **duas** mudanças que aconteceram na vida dos trabalhadores após a che
                 st.markdown(txt_av)
 
 # ------------------------------------------------------------------------------
-# ABA 3: JOGO POLIS
+# ABA 3: JOGO POLIS (COM GERADOR DE IA & INTEGRAÇÃO GLIDE / GOOGLE SHEETS)
 # ------------------------------------------------------------------------------
 with aba3:
-    st.subheader('🏛️ Jogo POLIS: Simulação & Tomada de Decisão em Ciências Humanas')
-    st.markdown('Um jogo educativo gamificado onde os estudantes assumem o papel de conselheiros da **Polis (Cidade-Estado)** e tomam decisões históricas, políticas e éticas.')
+    st.subheader('🏛️ Jogo POLIS: Simulação, Dilemas com IA & Integração Glide')
+    st.markdown('Um jogo educativo gamificado onde os estudantes assumem o papel de conselheiros da **Polis (Cidade-Estado)**, tomam decisões ético-políticas e enviam justificativas para o app do Glide.')
 
     if 'polis_pontos' not in st.session_state:
         st.session_state['polis_pontos'] = 100
@@ -597,59 +741,70 @@ with aba3:
     col_stat4.metric('🔄 Rodada Atual', f"Nível {st.session_state['polis_rodada']}")
 
     st.markdown('---')
-    st.markdown('### 📜 Dilema Histórico-Social da Rodada:')
+    col_pol_actions1, col_pol_actions2 = st.columns(2)
 
-    dilemas = [
-        {
-            'titulo': 'A Instalação das Primeiras Fábricas e a Poluição dos Rios (Século XIX)',
-            'contexto': 'Empresários industriais querem construir fábricas na margem do rio principal da cidade. Isso trará empregos, mas destruirá a água da comunidade agrícola.',
-            'opcaoA': 'Permitir as fábricas sem restrições ambientais (Aumenta Tesouro, Reduz Sustentabilidade).',
-            'opcaoB': 'Exigir regulamentação e jornada máxima de 8h para proteger a população (Aumenta Cidadania).',
-            'efeitoA': (-15, +30, -25),
-            'efeitoB': (+15, -10, +10),
-        },
-        {
-            'titulo': 'A Votação da Lei de Emancipação e Direitos Fundamentais',
-            'contexto': 'Um grupo de cidadãos exige a ampliação do direito de voto para trabalhadores e mulheres e a libertação de todos os escravizados.',
-            'opcaoA': 'Aprovar a reforma cidadã completa (Aumenta Cidadania ao máximo).',
-            'opcaoB': 'Manter o voto censitário limitado aos proprietários de terras (Status Quo).',
-            'efeitoA': (+30, -5, +5),
-            'efeitoB': (-20, +15, -10),
-        },
-    ]
+    with col_pol_actions1:
+        btn_gerar_dilema_ia = st.button('✨ Gerar Novo Dilema Inédito com IA (Baseado na Aula)', type='primary', use_container_width=True, key='btn_gerar_dilema_ia')
 
-    idx_dilema = (st.session_state['polis_rodada'] - 1) % len(dilemas)
-    dilema_atual = dilemas[idx_dilema]
-
-    st.markdown(f"#### 🏛️ {dilema_atual['titulo']}")
-    st.write(dilema_atual['contexto'])
-
-    col_optA, col_optB = st.columns(2)
-
-    with col_optA:
-        if st.button(f"Opção A: {dilema_atual['opcaoA']}", use_container_width=True, key='btn_polis_opA'):
-            eff_cid, eff_pts, eff_amb = dilema_atual['efeitoA']
-            st.session_state['polis_cidadania'] = max(0, min(100, st.session_state['polis_cidadania'] + eff_cid))
-            st.session_state['polis_pontos'] += eff_pts
-            st.session_state['polis_ambiente'] = max(0, min(100, st.session_state['polis_ambiente'] + eff_amb))
-            st.session_state['polis_rodada'] += 1
+    with col_pol_actions2:
+        if st.button('🔄 Reiniciar Simulação POLIS', use_container_width=True, key='btn_polis_reset'):
+            st.session_state['polis_pontos'] = 100
+            st.session_state['polis_cidadania'] = 75
+            st.session_state['polis_ambiente'] = 80
+            st.session_state['polis_rodada'] = 1
             st.rerun()
 
-    with col_optB:
-        if st.button(f"Opção B: {dilema_atual['opcaoB']}", use_container_width=True, key='btn_polis_opB'):
-            eff_cid, eff_pts, eff_amb = dilema_atual['efeitoB']
-            st.session_state['polis_cidadania'] = max(0, min(100, st.session_state['polis_cidadania'] + eff_cid))
-            st.session_state['polis_pontos'] += eff_pts
-            st.session_state['polis_ambiente'] = max(0, min(100, st.session_state['polis_ambiente'] + eff_amb))
-            st.session_state['polis_rodada'] += 1
-            st.rerun()
+    # Gerar dilema inédito com Gemini se solicitado
+    if btn_gerar_dilema_ia:
+        prompt_polis = f"""
+Crie um dilema ético, político e econômico inédito para o jogo educativo POLIS, baseado na aula sobre: {tema_aula} ({componente_sel}).
+Cite um pensador/filósofo relevante (ex: Aristóteles, Rousseau, Marx, Adam Smith, Hannah Arendt).
 
-    if st.button('🔄 Reiniciar Simulação POLIS', key='btn_polis_reset'):
-        st.session_state['polis_pontos'] = 100
-        st.session_state['polis_cidadania'] = 75
-        st.session_state['polis_ambiente'] = 80
-        st.session_state['polis_rodada'] = 1
-        st.rerun()
+Forneça a resposta exatamente nesta estrutura:
+TITULO: [Título impactante]
+CONTEXTO: [2 parágrafos de contexto histórico-social]
+FILOSOFO: [Citação do Filósofo/Pensador]
+OPCAO_A: [Decisão A] (Efeito: Cidadania +15, Tesouro -10, Sustentabilidade +5)
+OPCAO_B: [Decisão B] (Efeito: Cidadania -10, Tesouro +25, Sustentabilidade -15)
+GAZETA: [Um pequeno boletim de jornal noticiando os impactos das escolhas]
+"""
+        with st.spinner('O oráculo da Pólis está formulando o dilema com IA...'):
+            txt_polis, erro_p = gerar_conteudo_gemini(prompt_polis, api_key)
+            if not erro_p and txt_polis:
+                st.session_state['dilema_ia_txt'] = txt_polis
+
+    if 'dilema_ia_txt' in st.session_state:
+        st.markdown('### 📜 Dilema da Rodada Gerado por IA:')
+        st.info(st.session_state['dilema_ia_txt'])
+    else:
+        st.markdown('### 📜 Dilema Histórico-Social da Rodada:')
+        st.markdown(f"#### 🏛️ A Instalação das Primeiras Fábricas e a Poluição dos Rios (Século XIX)")
+        st.write("Empresários industriais querem construir fábricas na margem do rio principal da cidade. Isso trará empregos e riqueza ao Tesouro, mas destruirá a água da comunidade agrícola e aumentará a jornada dos operários.")
+
+    st.markdown('---')
+    st.markdown('### 📝 Envio de Justificativa da Turma / Casus Belli (Sincronização Glide & Google Sheets)')
+
+    justificativa_turma = st.text_area(
+        'Insira a justificativa ou acordo diplomático elaborado pelo grupo de alunos:',
+        value='Decidimos aprovar a regulamentação das fábricas para garantir os direitos dos trabalhadores e a preservação do rio, pois segundo Rousseau, o pacto social deve defender o bem comum.',
+        key='ta_justificativa_glide'
+    )
+
+    if st.button('⚖️ Avaliar Acordo com IA & Gerar Payload para o Glide', key='btn_avaliar_glide'):
+        prompt_eval = f"""
+Avalie como tribunal pedagógico a seguinte resolução proposta pelos alunos para a Pólis:
+"{justificativa_turma}"
+
+Conceda:
+1. Nota Pedagógica (0 a 10)
+2. Análise dos Argumentos Filosóficos e Históricos
+3. Texto Formatado para colagem no Google Sheets / Glide App (JSON ou Tabela)
+"""
+        with st.spinner('Avaliando a proposta dos conselheiros da Pólis...'):
+            txt_eval, erro_ev = gerar_conteudo_gemini(prompt_eval, api_key)
+            if not erro_ev:
+                st.success("✅ Proposta Avaliada com Sucesso!")
+                st.markdown(txt_eval)
 
 # ------------------------------------------------------------------------------
 # ABA 4: PROJETOS INTERDISCIPLINARES & DATAS COMEMORATIVAS
@@ -712,6 +867,7 @@ Crie um Projeto Pedagógico Interdisciplinar completo para o tema: {tema_proj}.
 - Componentes envolvidos: {', '.join(componentes_envolvidos)}
 - Produto final: {produto_final}
 - Duração: {duracao_proj}
+- Faixa Etária: {classificacao_etaria}
 
 Estruture a resposta em:
 1. Justificativa e Relevância Social
