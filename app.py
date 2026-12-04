@@ -207,9 +207,9 @@ import time
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-  """Realiza a chamada aos modelos oficiais ativos do Gemini via SDK google-genai
+  """Realiza a chamada à Gemini API utilizando APENAS os modelos oficiais ativos
 
-  com suporte à busca ativa (grounding), retentativa e fallback automático.
+  (gemini-2.0-flash e gemini-1.5-flash) com suporte a retentativas e fallback.
   """
   if not api_key:
     return (
@@ -225,46 +225,60 @@ def gerar_conteudo_gemini(prompt, api_key):
         ' install google-genai`.',
     )
 
-  # Nomes oficiais, ativos e válidos no Google AI Studio:
-  modelos = [
-      'gemini-2.5-flash',  # Modelo principal de alta velocidade e raciocínio
-      'gemini-2.0-flash',  # Modelo geração 2.0 estável
-      'gemini-1.5-flash',  # Modelo geração 1.5 de alta cota
-      'gemini-1.5-flash-8b',  # Modelo ultra-leve de resposta rápida
+  # Apenas modelos OFICIAIS ativos no Google AI Studio
+  modelos_oficiais = [
+      'gemini-2.0-flash',
+      'gemini-1.5-flash',
+      'gemini-1.5-flash-8b',
   ]
 
   client = genai.Client(api_key=api_key)
+  ultimo_erro = ''
 
-  for modelo in modelos:
-    for tentativa in range(2):
-      try:
-        response = client.models.generate_content(
-            model=modelo,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                tools=[{'google_search': {}}],  # Ativa Busca Google
-                temperature=0.7,
-            ),
-        )
-        return response.text, None
-      except Exception as inner_e:
-        erro_str = str(inner_e)
-        # Se estourar a cota (429) ou o modelo não for aceito (404/400), passa para o próximo modelo da lista
-        if any(
-            err in erro_str
-            for err in ['429', 'RESOURCE_EXHAUSTED', '404', 'NOT_FOUND', '400']
-        ):
-          time.sleep(1.5 * (tentativa + 1))  # Pausa de segurança antes da retentativa
-          continue
-        else:
-          break
+  for modelo in modelos_oficiais:
+    # 1ª Tentativa: Com busca Google ativada
+    try:
+      response = client.models.generate_content(
+          model=modelo,
+          contents=prompt,
+          config=types.GenerateContentConfig(
+              tools=[{'google_search': {}}],
+              temperature=0.7,
+          ),
+      )
+      return response.text, None
+    except Exception as e1:
+      ultimo_erro = str(e1)
+      time.sleep(1)
 
-  return (
-      None,
-      '⚠️ Cota excedida (Erro 429) ou chave sem acesso aos modelos. Aguarde 60'
-      ' segundos ou verifique a API Key em https://aistudio.google.com/',
-  )
-  
+    # 2ª Tentativa: Sem busca (economiza cota se o motivo do 429 for a busca)
+    try:
+      response = client.models.generate_content(
+          model=modelo,
+          contents=prompt,
+          config=types.GenerateContentConfig(temperature=0.7),
+      )
+      return response.text, None
+    except Exception as e2:
+      ultimo_erro = str(e2)
+      time.sleep(1.5)
+
+  # Se todas as tentativas falharem, exibe o erro exato retornado pela API
+  if '429' in ultimo_erro or 'RESOURCE_EXHAUSTED' in ultimo_erro:
+    return (
+        None,
+        '⚠️ Cota da chave temporariamente excedida (Erro 429). Aguarde 60'
+        ' segundos antes de clicar novamente.',
+    )
+  elif 'API_KEY_INVALID' in ultimo_erro or '403' in ultimo_erro:
+    return (
+        None,
+        '⚠️ Chave de API inválida. Verifique sua chave no Google AI Studio'
+        ' (https://aistudio.google.com/).',
+    )
+  else:
+    return None, f'Erro na chamada à Gemini API: {ultimo_erro}'
+    
 # ==============================================================================
 # 2. CONFIGURAÇÃO E INTERFACE STREAMLIT
 # ==============================================================================
