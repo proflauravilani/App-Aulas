@@ -620,7 +620,7 @@ Forneça a resposta dividida EXATAMENTE nestas 4 seções:
                 objeto=obj_conhecimento,
                 conteudo_detalhado=st.session_state['aba1_sec1'],
                 texto_quadro=st.session_state['aba1_sec2'],
-                registro_rco=st.session_state['aba1_sec4'],
+                registro_rco=st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')),
                 paee_info=f"Estudantes PAEE: {', '.join(necessidades_paee_aba1)}\nEstratégias PEI: {estrategias_pei_aba1}",
                 midias_info=st.session_state.get('aba1_sec3', '')
             )
