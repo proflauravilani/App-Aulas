@@ -204,9 +204,9 @@ def criar_docx_profissional(
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-  """Realiza a chamada ao modelo gemini-3.5-flash-lite via SDK google-genai
+  """Realiza a chamada ao modelo Gemini via SDK google-genai
 
-  com suporte à busca ativa do Google (grounding).
+  com suporte à busca ativa e tratamento automático de cota (Erro 429).
   """
   if not api_key:
     return (
@@ -222,20 +222,43 @@ def gerar_conteudo_gemini(prompt, api_key):
         ' install google-genai`.',
     )
 
+  # Lista de modelos gratuitos ativos no Google AI Studio (com fallback automático de cota)
+  modelos = [
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-3.1-flash-lite',
+  ]
+
   try:
     client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model='gemini-3.5-flash-lite',
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            tools=[{'google_search': {}}],  # Ativa Busca Google
-            temperature=0.7,
-        ),
+
+    for modelo in modelos:
+      try:
+        response = client.models.generate_content(
+            model=modelo,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[{'google_search': {}}],  # Ativa Busca Google
+                temperature=0.7,
+            ),
+        )
+        return response.text, None
+      except Exception as inner_e:
+        if '429' in str(inner_e) or 'RESOURCE_EXHAUSTED' in str(inner_e):
+          continue  # Se estourar a cota de um modelo, tenta o próximo da lista
+        else:
+          raise inner_e
+
+    return (
+        None,
+        '⚠️ Limite de cota atingido (Erro 429). Aguarde cerca de 1 minuto antes'
+        ' de tentar novamente ou verifique seus limites em'
+        ' https://aistudio.google.com/',
     )
-    return response.text, None
+
   except Exception as e:
     return None, f'Erro ao conectar à Gemini API: {str(e)}'
-
 
 # ==============================================================================
 # 2. CONFIGURAÇÃO E INTERFACE STREAMLIT
