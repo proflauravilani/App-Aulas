@@ -178,78 +178,113 @@ def criar_docx_profissional(
 # ==============================================================================
 
 def testar_conexao_api(api_key):
-    """Testa se a API Key está ativa utilizando o modelo estável gemini-1.5-flash."""
-    if not HAS_GENAI:
-        return False, "⚠️ A biblioteca `google-genai` não está instalada no ambiente."
-    
+  """Testa a conexão com a Gemini API utilizando os modelos vigentes (gemini-2.5-flash / gemini-2.0-flash)."""
+  if not HAS_GENAI:
+    return (
+        False,
+        '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
+    )
+
+  modelos_teste = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+  client = genai.Client(api_key=api_key)
+  ultimo_erro = ''
+
+  for modelo in modelos_teste:
     try:
-        client = genai.Client(api_key=api_key)
-        # Teste rápido usando o modelo estável gemini-1.5-flash
-        response = client.models.generate_content(
-            model="gemini-1.5-flash",
-            contents="Responda apenas 'OK'.",
-            config=types.GenerateContentConfig(temperature=0.1)
+      response = client.models.generate_content(
+          model=modelo,
+          contents="Responda apenas 'OK'.",
+          config=types.GenerateContentConfig(temperature=0.1),
+      )
+      if response.text:
+        return (
+            True,
+            f'✅ Conexão bem-sucedida com a Gemini API! (Modelo: {modelo})',
         )
-        if response.text:
-            return True, "✅ Conexão bem-sucedida com a Gemini API! (Modelo: gemini-1.5-flash)"
-        return False, "❌ A API não retornou resposta."
     except Exception as e:
-        erro_str = str(e)
-        if "429" in erro_str or "RESOURCE_EXHAUSTED" in erro_str:
-            return False, "⚠️ Chave válida, mas cota excedida (Erro 429). Aguarde 60s."
-        elif "API_KEY_INVALID" in erro_str or "403" in erro_str or "400" in erro_str:
-            return False, "❌ API Key inválida. Verifique a chave gerada no Google AI Studio."
-        else:
-            return False, f"❌ Erro ao testar conexão: {erro_str[:120]}"
+      ultimo_erro = str(e)
+      if '404' in ultimo_erro or 'NOT_FOUND' in ultimo_erro:
+        continue  # Tenta o próximo modelo da lista se o atual der 404
+      elif '429' in ultimo_erro or 'RESOURCE_EXHAUSTED' in ultimo_erro:
+        return (
+            False,
+            '⚠️ Chave válida, mas cota excedida (Erro 429). Aguarde 60s.',
+        )
+      elif (
+          'API_KEY_INVALID' in ultimo_erro
+          or '403' in ultimo_erro
+          or '400' in ultimo_erro
+      ):
+        return (
+            False,
+            '❌ API Key inválida. Verifique a chave gerada no Google AI Studio.',
+        )
+
+  return False, f'❌ Erro ao testar conexão: {ultimo_erro[:120]}'
 
 
 def gerar_conteudo_gemini(prompt, api_key):
-    """Realiza a chamada à Gemini API utilizando modelos vigentes (gemini-1.5-flash e gemini-1.5-pro)."""
-    if not api_key:
-        return None, "⚠️ Chave de API Gemini não inserida. Digite a sua API Key na barra lateral."
-    
-    if not HAS_GENAI:
-        return None, "⚠️ A biblioteca `google-genai` não está instalada."
+  """Realiza a chamada à Gemini API utilizando modelos vigentes com suporte a fallback automático."""
+  if not api_key:
+    return (
+        None,
+        '⚠️ Chave de API Gemini não inserida. Digite a sua API Key na barra'
+        ' lateral.',
+    )
 
-    # Modelos estáveis e vigentes no Google AI Studio
-    modelos_oficiais = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-1.5-flash-8b"]
-    client = genai.Client(api_key=api_key)
-    ultimo_erro = ""
+  if not HAS_GENAI:
+    return (
+        None,
+        '⚠️ A biblioteca `google-genai` não está instalada no ambiente.',
+    )
 
-    for modelo in modelos_oficiais:
-        # 1ª Tentativa: Com busca ativa
-        try:
-            response = client.models.generate_content(
-                model=modelo,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    tools=[{"google_search": {}}],
-                    temperature=0.7
-                )
-            )
-            return response.text, None
-        except Exception as e1:
-            ultimo_erro = str(e1)
-            time.sleep(1)
+  modelos_oficiais = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']
+  client = genai.Client(api_key=api_key)
+  ultimo_erro = ''
 
-        # 2ª Tentativa: Sem busca (fallback para cota)
-        try:
-            response = client.models.generate_content(
-                model=modelo,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.7)
-            )
-            return response.text, None
-        except Exception as e2:
-            ultimo_erro = str(e2)
-            time.sleep(1.5)
+  for modelo in modelos_oficiais:
+    # 1ª Tentativa: Com busca ativa (grounding)
+    try:
+      response = client.models.generate_content(
+          model=modelo,
+          contents=prompt,
+          config=types.GenerateContentConfig(
+              tools=[{'google_search': {}}], temperature=0.7
+          ),
+      )
+      return response.text, None
+    except Exception as e1:
+      ultimo_erro = str(e1)
+      if '404' in ultimo_erro or 'NOT_FOUND' in ultimo_erro:
+        continue
+      time.sleep(1)
 
-    if "429" in ultimo_erro or "RESOURCE_EXHAUSTED" in ultimo_erro:
-        return None, "⚠️ Cota temporariamente excedida (Erro 429). Aguarde 60s."
-    elif "API_KEY_INVALID" in ultimo_erro or "403" in ultimo_erro:
-        return None, "⚠️ Chave de API inválida. Verifique sua chave no Google AI Studio."
-    else:
-        return None, f"Erro na chamada à Gemini API: {ultimo_erro}"
+    # 2ª Tentativa: Sem busca (fallback para cota)
+    try:
+      response = client.models.generate_content(
+          model=modelo,
+          contents=prompt,
+          config=types.GenerateContentConfig(temperature=0.7),
+      )
+      return response.text, None
+    except Exception as e2:
+      ultimo_erro = str(e2)
+      time.sleep(1.5)
+
+  if '429' in ultimo_erro or 'RESOURCE_EXHAUSTED' in ultimo_erro:
+    return (
+        None,
+        '⚠️ Cota da chave temporariamente excedida (Erro 429). Aguarde 60'
+        ' segundos antes de tentar novamente.',
+    )
+  elif 'API_KEY_INVALID' in ultimo_erro or '403' in ultimo_erro:
+    return (
+        None,
+        '⚠️ Chave de API inválida. Verifique sua chave no Google AI Studio'
+        ' (https://aistudio.google.com/).',
+    )
+  else:
+    return None, f'Erro na chamada à Gemini API: {ultimo_erro}'
         
 # ==============================================================================
 # 3. CONFIGURAÇÃO DA PÁGINA E BARRA LATERAL (SIDEBAR)
@@ -458,7 +493,7 @@ with aba2:
     st.subheader('📝 Gerador de Avaliações Alinhadas & Adaptações PAEE')
     st.markdown('Crie instrumentos avaliativos padronizados e adaptados para o Atendimento Educacional Especializado (PAEE).')
 
-    col_av1, col_av2 = st.columns()
+    col_av1, col_av2 = st.columns(2)
     with col_av1:
         st.markdown('### 📄 Configuração da Avaliação Regular')
         tipo_av = st.selectbox(
@@ -611,7 +646,7 @@ with aba4:
     st.subheader('🗓️ Gerador de Projetos Interdisciplinares & Datas Comemorativas')
     st.markdown('Desenvolva projetos pedagógicos alinhados aos Temas Contemporâneos Transversais da BNCC e ao calendário escolar.')
 
-    col_proj1, col_proj2 = st.columns()
+    col_proj1, col_proj2 = st.columns(2)
     with col_proj1:
         tema_proj = st.selectbox(
             'Selecione o Tema Transversal ou Data Comemorativa:',
