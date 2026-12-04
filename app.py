@@ -323,53 +323,58 @@ aba1, aba2, aba3, aba4 = st.tabs([
 # ABA 1: PLANO DE AULA & AULA DIALOGADA
 # ------------------------------------------------------------------------------
 with aba1:
-    st.subheader('📖 Gerador de Plano de Aula & Roteiro Dialogado com RCO')
-    col1, col2 = st.columns([1, 1.2])
+  st.subheader('📖 Gerador de Plano de Aula & Roteiro Dialogado com RCO')
+  col1, col2 = st.columns([1, 1.2])
 
-    with col1:
-        st.markdown('### 📝 1. Definições da Aula')
-        tema_aula = st.text_input(
-            'Tema / Título da Aula',
-            value='A Revolução Industrial e a Reorganização do Trabalho',
-            key='input_tema_aula',
-        )
-        hab_codigo = st.text_input(
-            'Código da Habilidade (BNCC / CREP)',
-            value='EM13CHS401 / EF08HI03',
-            key='input_hab_codigo',
-        )
-        obj_conhecimento = st.text_area(
-            'Objeto de Conhecimento',
-            value='Mudanças no processo produtivo, pioneirismo inglês e emergência da classe operária.',
-            key='input_obj_conhecimento',
-        )
-        duracao_min = st.slider('Duração da Aula (minutos)', 45, 100, 50, key='slider_duracao')
+  with col1:
+    st.markdown('### 📝 1. Definições da Aula')
+    tema_aula = st.text_input(
+        'Tema / Título da Aula',
+        value='A Revolução Industrial e a Reorganização do Trabalho',
+        key='input_tema_aula',
+    )
+    hab_codigo = st.text_input(
+        'Código da Habilidade (BNCC / CREP)',
+        value='EM13CHS401 / EF08HI03',
+        key='input_hab_codigo',
+    )
+    obj_conhecimento = st.text_area(
+        'Objeto de Conhecimento',
+        value=(
+            'Mudanças no processo produtivo, pioneirismo inglês e emergência'
+            ' da classe operária.'
+        ),
+        key='input_obj_conhecimento',
+    )
+    duracao_min = st.slider(
+        'Duração da Aula (minutos)', 45, 100, 50, key='slider_duracao'
+    )
 
-        metodologia_pref = st.multiselect(
-            'Metodologias Ativas e Recursos',
-            [
-                'Aula Dialogada',
-                'Análise de Fontes Históricas/Mapas',
-                'Debate em Grupos',
-                'Estudo de Caso',
-                'Pensamento Crítico',
-            ],
-            default=['Aula Dialogada', 'Análise de Fontes Históricas/Mapas'],
-            key='ms_metodologia',
-        )
+    metodologia_pref = st.multiselect(
+        'Metodologias Ativas e Recursos',
+        [
+            'Aula Dialogada',
+            'Análise de Fontes Históricas/Mapas',
+            'Debate em Grupos',
+            'Estudo de Caso',
+            'Pensamento Crítico',
+        ],
+        default=['Aula Dialogada', 'Análise de Fontes Históricas/Mapas'],
+        key='ms_metodologia',
+    )
 
-        btn_gerar_aba1 = st.button(
-            '🚀 Gerar Aula Dialogada & RCO (Gemini API)',
-            type='primary',
-            use_container_width=True,
-            key='btn_gerar_aba1',
-        )
+    btn_gerar_aba1 = st.button(
+        '🚀 Gerar Aula Dialogada & RCO (Gemini API)',
+        type='primary',
+        use_container_width=True,
+        key='btn_gerar_aba1',
+    )
 
-    with col2:
-        st.markdown('### 🗣️ 2. Roteiro Dialogado, Quadro & RCO')
+  with col2:
+    st.markdown('### 🗣️ 2. Roteiro Dialogado, Quadro & RCO')
 
-if btn_gerar_aba1:
-          prompt_aba1 = f"""
+    if btn_gerar_aba1:
+      prompt_aba1 = f"""
 Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
 NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais pesquisadas no Google.
 
@@ -402,93 +407,97 @@ Forneça a resposta dividida EXATAMENTE nestas 3 seções:
 (Forneça a síntese oficial objetiva, sem asteriscos, pronta para copiar e colar no RCO).
 """
 
-          with st.spinner('Conectando à Gemini API com suporte a fallback...'):
-            resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
+      with st.spinner('Conectando à Gemini API com suporte a fallback...'):
+        resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-            if erro:
-              st.warning(erro)
-              st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
-              sec1 = (
-                  '**Momento Inicial (10 min)**: O professor exibe a imagem'
-                  ' de uma manufatura e de uma fábrica a vapor.\n\n**Diálogo'
-                  " Mediado**:\n• **[Professor]**: 'Pessoal, ao olhar para a"
-                  ' fábrica do século XIX, qual a principal diferença no ritmo'
-                  " de trabalho comparado ao campo?'\n• **[Alunos (Resposta"
-                  " Esperada)]**: 'No campo dependia do sol e das estações. Na"
-                  ' fábrica, quem dita o ritmo é a máquina e o'
-                  " relógio.'\n• **[Professor]**: 'Exatamente! Isso é a"
-                  ' disciplina do tempo no capitalismo industrial. E como'
-                  " ficavam as condições dos operários?'\n• **[Alunos"
-                  " (Resposta Esperada)]**: 'Trabalhavam muitas horas, em"
-                  " locais insalubres e recebendo baixos salários.'"
-              )
-              sec2 = (
-                  'REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n1. Pioneirismo'
-                  ' Inglês: Carvão, ferro, capital acumulado e cercamentos.\n2.'
-                  ' Mudança no Processo: Manufatura ➔ Maquinofatura.\n3. Nova'
-                  ' Estrutura Social: Burguesia Industrial vs. Proletariado'
-                  ' Operário.\n4. Resistência Operária: Ludismo e Cartismo.'
-              )
-              sec3 = (
-                  'Desenvolvimento do conteúdo sobre a Revolução Industrial,'
-                  ' abordando o pioneirismo inglês, a transição da manufatura'
-                  ' para a maquinofatura, a introdução da disciplina fabril e'
-                  ' as primeiras formas de organização operária.'
-              )
-            else:
-              partes = resposta_txt.split('---SECAO')
-              sec1 = (
-                  partes[1].replace('1---', '').strip()
-                  if len(partes) > 1
-                  else resposta_txt
-              )
-              sec2 = (
-                  partes[2].replace('2---', '').strip()
-                  if len(partes) > 2
-                  else 'Texto do quadro gerado.'
-              )
-              sec3 = (
-                  partes[3].replace('3---', '').strip()
-                  if len(partes) > 3
-                  else 'Registro RCO gerado.'
-              )
-
-            st.session_state['aba1_sec1'] = sec1
-            st.session_state['aba1_sec2'] = sec2
-            st.session_state['aba1_sec3'] = sec3
-
-        if 'aba1_sec1' in st.session_state:
-            st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
-            st.markdown(st.session_state['aba1_sec1'])
-
-            st.markdown('#### 📌 Texto para o Quadro')
-            st.code(st.session_state['aba1_sec2'], language='markdown')
-
-            st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
-            st.success(st.session_state['aba1_sec3'])
-
-            docx_bytes = criar_docx_profissional(
-                titulo=tema_aula,
-                disciplina=componente_sel,
-                ano_serie=ano_serie_sel,
-                trimestre=trimestre_sel,
-                habilidade=hab_codigo,
-                objeto=obj_conhecimento,
-                conteudo_detalhado=st.session_state['aba1_sec1'],
-                texto_quadro=st.session_state['aba1_sec2'],
-                registro_rco=st.session_state['aba1_sec3'],
-            )
-
-            st.download_button(
-                label='📥 Baixar Plano Completo em .DOCX Profissional',
-                data=docx_bytes,
-                file_name=f'Plano_Aula_{componente_sel}_{ano_serie_sel}.docx',
-                mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                use_container_width=True,
-                key='btn_download_docx_aba1',
-            )
+        if erro:
+          st.warning(erro)
+          st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
+          sec1 = (
+              '**Momento Inicial (10 min)**: O professor exibe a imagem de uma'
+              ' manufatura e de uma fábrica a vapor.\n\n**Diálogo Mediado**:\n•'
+              " **[Professor]**: 'Pessoal, ao olhar para a fábrica do século"
+              ' XIX, qual a principal diferença no ritmo de trabalho comparado'
+              " ao campo?'\n• **[Alunos (Resposta Esperada)]**: 'No campo"
+              ' dependia do sol e das estações. Na fábrica, quem dita o ritmo é'
+              " a máquina e o relógio.'\n• **[Professor]**: 'Exatamente! Isso é"
+              ' a disciplina do tempo no capitalismo industrial. E como'
+              " ficavam as condições dos operários?'\n• **[Alunos (Resposta"
+              " Esperada)]**: 'Trabalhavam muitas horas, em locais insalubres"
+              " e recebendo baixos salários.'"
+          )
+          sec2 = (
+              'REVOLUÇÃO INDUSTRIAL E O MUNDO DO TRABALHO\n1. Pioneirismo'
+              ' Inglês: Carvão, ferro, capital acumulado e cercamentos.\n2.'
+              ' Mudança no Processo: Manufatura ➔ Maquinofatura.\n3. Nova'
+              ' Estrutura Social: Burguesia Industrial vs. Proletariado'
+              ' Operário.\n4. Resistência Operária: Ludismo e Cartismo.'
+          )
+          sec3 = (
+              'Desenvolvimento do conteúdo sobre a Revolução Industrial,'
+              ' abordando o pioneirismo inglês, a transição da manufatura para a'
+              ' maquinofatura, a introdução da disciplina fabril e as primeiras'
+              ' formas de organização operária.'
+          )
         else:
-            st.info('👈 Preencha as definições na Coluna 1 e clique em "Gerar Aula Dialogada" para visualizar o roteiro.')
+          partes = resposta_txt.split('---SECAO')
+          sec1 = (
+              partes[1].replace('1---', '').strip()
+              if len(partes) > 1
+              else resposta_txt
+          )
+          sec2 = (
+              partes[2].replace('2---', '').strip()
+              if len(partes) > 2
+              else 'Texto do quadro gerado.'
+          )
+          sec3 = (
+              partes[3].replace('3---', '').strip()
+              if len(partes) > 3
+              else 'Registro RCO gerado.'
+          )
+
+        st.session_state['aba1_sec1'] = sec1
+        st.session_state['aba1_sec2'] = sec2
+        st.session_state['aba1_sec3'] = sec3
+
+    if 'aba1_sec1' in st.session_state:
+      st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
+      st.markdown(st.session_state['aba1_sec1'])
+
+      st.markdown('#### 📌 Texto para o Quadro')
+      st.code(st.session_state['aba1_sec2'], language='markdown')
+
+      st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
+      st.success(st.session_state['aba1_sec3'])
+
+      docx_bytes = criar_docx_profissional(
+          titulo=tema_aula,
+          disciplina=componente_sel,
+          ano_serie=ano_serie_sel,
+          trimestre=trimestre_sel,
+          habilidade=hab_codigo,
+          objeto=obj_conhecimento,
+          conteudo_detalhado=st.session_state['aba1_sec1'],
+          texto_quadro=st.session_state['aba1_sec2'],
+          registro_rco=st.session_state['aba1_sec3'],
+      )
+
+      st.download_button(
+          label='📥 Baixar Plano Completo em .DOCX Profissional',
+          data=docx_bytes,
+          file_name=f'Plano_Aula_{componente_sel}_{ano_serie_sel}.docx',
+          mime=(
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          ),
+          use_container_width=True,
+          key='btn_download_docx_aba1',
+      )
+    else:
+      st.info(
+          '👈 Preencha as definições na Coluna 1 e clique em "Gerar Aula'
+          ' Dialogada" para visualizar o roteiro.'
+      )
 
 # ------------------------------------------------------------------------------
 # ABA 2: AVALIAÇÕES & ADAPTAÇÕES PAEE
