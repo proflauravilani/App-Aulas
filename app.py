@@ -885,14 +885,11 @@ with aba2:
 
     btn_gerar_aba2 = st.button('🚀 Gerar Avaliação Regular e Versão Adaptada PAEE', type='primary', key='btn_gerar_aba2')
 
-    if btn_gerar_aba2:
-              contexto_aulas = '\n'.join(aulas_escolhidas_av) if aulas_escolhidas_av else f"{tema_aula} ({componente_sel} - {ano_serie_sel}) - Habilidade: {hab_codigo}"
+        if btn_gerar_aba2:
+        contexto_aulas = '\n'.join(aulas_escolhidas_av) if aulas_escolhidas_av else f"{tema_aula} ({componente_sel} - {ano_serie_sel}) - Habilidade: {hab_codigo}"
         prompt_aba2 = f"""
 Elabore um instrumento de avaliação completo baseado EXCLUSIVAMENTE nas seguintes aulas já ministradas à turma:
 {contexto_aulas}
-
-        prompt_aba2 = f"""
-Elabore um instrumento de avaliação completo sobre {tema_aula} ({componente_sel} - {ano_serie_sel}) alinhado à habilidade {hab_codigo}.
 
 Gere DUAS partes bem distintas:
 1. **AVALIAÇÃO REGULAR**:
