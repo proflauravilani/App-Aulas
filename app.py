@@ -408,6 +408,24 @@ st.set_page_config(
     page_icon='📚',
     layout='wide',
 )
+# ==============================================================================
+# BLOQUEIO DE ACESSO POR SENHA
+# ==============================================================================
+senha_correta = st.secrets.get("SENHA_APP", "")
+if senha_correta:
+    if "autenticado" not in st.session_state:
+        st.session_state["autenticado"] = False
+    if not st.session_state["autenticado"]:
+        st.title("🔐 Acesso Restrito - Gerador Pedagógico")
+        st.markdown("Digite a senha da professora para acessar a plataforma e as planilhas.")
+        senha_digitada = st.text_input("Senha de acesso:", type="password")
+        if st.button("Entrar", type="primary"):
+            if senha_digitada == senha_correta:
+                st.session_state["autenticado"] = True
+                st.rerun()
+            else:
+                st.error("❌ Senha incorreta. Tente novamente.")
+        st.stop()
 
 st.title('📚 Plataforma de Gestão Pedagógica - CHSA & RCO')
 st.markdown('**Ciências Humanas e Sociais Aplicadas** | Integração BNCC, CREP-PR, IA Gemini & DOCX')
