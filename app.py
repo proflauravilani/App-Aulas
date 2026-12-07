@@ -56,60 +56,79 @@ def carregar_dados_curriculo():
 
 
 def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
-    """Filtra as tabelas carregadas para oferecer opções pré-cadastradas no menu da Aula do Dia."""
+    """Filtra exclusivamente o Planejamento Anual por Componente, Série e Trimestre e cruza com o CREP/BNCC."""
     opcoes = []
+    serie_limpa = ano_serie.replace('(EF)', '').replace('(EM)', '').strip().lower()
+    comp_limpo = componente.strip().lower()
+    trim_limpo = trimestre.strip().lower()
 
-    for fname, df in dfs.items():
-        cols_lower = [str(c).lower() for c in df.columns]
+    # Localiza os dataframes pelo nome do arquivo (com ou sem .csv)
+    df_plan = next((df for name, df in dfs.items() if 'planejamento' in name.lower()), pd.DataFrame())
+    df_crep_ef = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'finais' in name.lower()), pd.DataFrame())
+    df_crep_em = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'humanas' in name.lower()), pd.DataFrame())
 
-        # Formato Planejamento de Aulas
-        if 'conteudo' in cols_lower or 'conteúdo' in cols_lower:
-            df_temp = df.copy()
-            df_temp.columns = [str(c).lower() for c in df_temp.columns]
+    if not df_plan.empty:
+        df_temp = df_plan.copy()
+        df_temp.columns = [str(c).strip().lower() for c in df_temp.columns]
 
-            if 'disciplina' in df_temp.columns and componente:
-                df_temp = df_temp[df_temp['disciplina'].astype(str).str.contains(componente[:4], case=False, na=False)]
+        if 'disciplina' in df_temp.columns:
+            df_temp = df_temp[df_temp['disciplina'].astype(str).str.strip().str.lower() == comp_limpo]
+        if 'ano_serie' in df_temp.columns:
+            df_temp = df_temp[df_temp['ano_serie'].astype(str).str.strip().str.lower() == serie_limpa]
+        if 'trimestre' in df_temp.columns:
+            df_temp = df_temp[df_temp['trimestre'].astype(str).str.strip().str.lower() == trim_limpo]
 
-            for _, row in df_temp.iterrows():
-                tema = str(row.get('conteudo', row.get('conteúdo', ''))).strip()
-                obj = str(row.get('objetivo', row.get('objeto_conhecimento', ''))).strip()
-                hab = str(row.get('codigo_habilidade', row.get('habilidade', 'EF08HI01 / EM13CHS401'))).strip()
-                if tema and tema != 'nan':
-                    opcoes.append({
-                        'label': f"Aula: {tema}",
-                        'tema': tema,
-                        'habilidade': hab,
-                        'objeto': obj
-                    })
+        for _, row in df_temp.iterrows():
+            aula_dia = str(row.get('aula_dia', '')).strip()
+            conteudo = str(row.get('conteudo', row.get('conteúdo', ''))).strip()
+            objetivo = str(row.get('objetivo', '')).strip()
 
-        # Formato Habilidades BNCC / CREP
-        elif 'codigo' in cols_lower and ('texto' in cols_lower or 'objetos_conhecimento' in cols_lower):
-            df_temp = df.copy()
-            df_temp.columns = [str(c).lower() for c in df_temp.columns]
+            # Cruza automaticamente com CREP-PR para encontrar o código da habilidade
+            hab_vinculada = 'Alinhada ao Planejamento Seed-PR'
+            palavras = [p.lower() for p in re.findall(r'\w+', f'{conteudo} {objetivo}') if len(p) > 4]
 
-            for _, row in df_temp.iterrows():
-                cod = str(row.get('codigo', '')).strip()
-                txt = str(row.get('texto', '')).strip()
-                obj = str(row.get('objetos_conhecimento', row.get('unidade_tematica', txt))).strip()
+            if 'ano' in serie_limpa and not df_crep_ef.empty:
+                f_crep = df_crep_ef[
+                    (df_crep_ef['Ano'].astype(str).str.lower() == serie_limpa) &
+                    (df_crep_ef['Trimestre'].astype(str).str.lower() == trim_limpo)
+                ]
+                achados = [
+                    f"{r['Codigo_BNCC']} ({r['Objetos_Conhecimento_PR']})"
+                    for _, r in f_crep.iterrows()
+                    if any(p in str(r['Objetos_Conhecimento_PR']).lower() or p in str(r['Habilidade']).lower() for p in palavras)
+                ]
+                if achados:
+                    hab_vinculada = ' | '.join(achados[:2])
+            elif not df_crep_em.empty:
+                f_crep = df_crep_em[
+                    (df_crep_em['Componente'].astype(str).str.lower() == comp_limpo) &
+                    (df_crep_em['Ano_Serie'].astype(str).str.lower() == serie_limpa)
+                ]
+                achados = [
+                    f"{r['Codigo_Habilidade']} ({r['Objeto_Conhecimento']})"
+                    for _, r in f_crep.iterrows()
+                    if any(p in str(r['Objeto_Conhecimento']).lower() for p in palavras)
+                ]
+                if achados:
+                    hab_vinculada = ' | '.join(achados[:2])
 
-                if cod and cod != 'nan':
-                    opcoes.append({
-                        'label': f"[{cod}] {txt[:70]}...",
-                        'tema': f"Estudo da Habilidade {cod}: {txt[:60]}",
-                        'habilidade': cod,
-                        'objeto': obj if obj != 'nan' else txt
-                    })
+            if conteudo and conteudo != 'nan':
+                opcoes.append({
+                    'label': f"{aula_dia} - {conteudo}" if aula_dia and aula_dia != 'nan' else conteudo,
+                    'tema': conteudo,
+                    'habilidade': hab_vinculada,
+                    'objeto': objetivo
+                })
 
     if not opcoes:
         opcoes.append({
-            'label': 'Aula Padrão: A Revolução Industrial e a Reorganização do Trabalho',
-            'tema': 'A Revolução Industrial e a Reorganização do Trabalho',
-            'habilidade': 'EM13CHS401 / EF08HI03',
-            'objeto': 'Mudanças no processo produtivo, pioneirismo inglês e emergência da classe operária.'
+            'label': f"⚠️ Sem planejamento cadastrado para {componente} ({ano_serie} - {trimestre})",
+            'tema': '',
+            'habilidade': 'EM13CHS401' if 'série' in serie_limpa else 'EF08HI01',
+            'objeto': ''
         })
 
     return opcoes
-
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
