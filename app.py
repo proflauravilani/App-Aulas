@@ -847,7 +847,7 @@ with aba2:
     st.subheader('📝 Gerador de Avaliações Alinhadas & Adaptações PAEE')
     st.markdown('Crie instrumentos avaliativos padronizados e adaptados para o Atendimento Educacional Especializado (PAEE).')
 
-      aulas_salvas = carregar_aulas_sheets() or st.session_state.get('biblioteca_aulas', [])
+aulas_salvas = carregar_aulas_sheets() or st.session_state.get('biblioteca_aulas', [])
     opcoes_ministradas = [
         f"{a.get('Data', '')} | {a.get('Componente', '')} ({a.get('Serie', '')}) - {a.get('Tema', '')}"
         for a in aulas_salvas if a.get('Tema')
