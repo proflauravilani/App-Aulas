@@ -685,7 +685,7 @@ REGRAS OBRIGATÓRIAS:
             with st.spinner('Conectando à Gemini API para criar a aula integral...'):
                 resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-                if erro:
+                                if erro:
                     st.warning(erro)
                     st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
                     sec1 = (
@@ -706,27 +706,31 @@ REGRAS OBRIGATÓRIAS:
                     sec3 = (
                         "🎬 Filme Sugerido: 'Tempos Modernos' (Classificação Livre) - Analisar a cena da esteira de produção.\n"
                         "🎧 Podcast: 'História em Meia Hora' - Episódio: A Revolução Industrial.\n"
-                          "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
+                        "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
                     )
                     sec4 = (
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
                         "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
                     )
-                    else:
-                        partes = resposta_txt.split('---SECAO')
-                        sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
-                        sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
-                        sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
-                        sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
-                    
-                        st.session_state['aba1_sec1'] = sec1
-                        st.session_state['aba1_sec2'] = sec2
-                        st.session_state['aba1_sec3'] = sec3
-                        st.session_state['aba1_sec4'] = sec4
-    
-                        termos_parenteses = re.findall(r'\(([^)]+)\)', hab_codigo)
-                        termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
-                        tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
+                    st.session_state['aba1_sec1'] = sec1
+                    st.session_state['aba1_sec2'] = sec2
+                    st.session_state['aba1_sec3'] = sec3
+                    st.session_state['aba1_sec4'] = sec4
+                else:
+                    partes = resposta_txt.split('---SECAO')
+                    sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
+                    sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
+                    sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
+                    sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
+
+                    st.session_state['aba1_sec1'] = sec1
+                    st.session_state['aba1_sec2'] = sec2
+                    st.session_state['aba1_sec3'] = sec3
+                    st.session_state['aba1_sec4'] = sec4
+
+                    termos_parenteses = re.findall(r'\(([^)]+)\)', hab_codigo)
+                    termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
+                    tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
 
                     if incluir_imagem:
                         lista_busca = [termo_imagem, termo_hab, tema_curto]
@@ -735,7 +739,7 @@ REGRAS OBRIGATÓRIAS:
                         st.session_state['aba1_img_url'] = img_u
                     else:
                         st.session_state['aba1_img_bytes'] = None
-                    
+
                     st.session_state['biblioteca_aulas'].append({
                         'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
                         'Componente': componente_sel,
