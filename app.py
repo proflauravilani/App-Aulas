@@ -141,31 +141,37 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
     return opcoes
 import requests
 
-def buscar_imagem_wikimedia(termo):
-    """Busca a primeira imagem histórica/mapa livre na Wikimedia Commons."""
-    if not termo or not termo.strip():
-        return None, None
-    try:
-        url = 'https://wikimedia.org'
-        params = {
-            'action': 'query',
-            'format': 'json',
-            'generator': 'search',
-            'gsrsearch': f'filetype:bitmap {termo}',
-            'gsrnamespace': 6,
-            'gsrlimit': 1,
-            'prop': 'imageinfo',
-            'iiprop': 'url',
-        }
-        headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0'}
-        r = requests.get(url, params=params, headers=headers, timeout=10).json()
-        pages = r.get('query', {}).get('pages', {})
-        for p in pages.values():
-            img_url = p['imageinfo'][0]['url']
-            img_bytes = requests.get(img_url, headers=headers, timeout=10).content
-            return img_bytes, img_url
-    except Exception:
-        pass
+def buscar_imagem_wikimedia(lista_termos):
+    """Testa uma lista de termos em ordem de prioridade na Wikimedia Commons até encontrar uma imagem válida."""
+    url = 'https://wikimedia.org'
+    headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0 (contato@escola.pr.gov.br)'}
+
+    for termo in lista_termos:
+        if not termo or len(termo.strip()) < 3:
+            continue
+        try:
+            params = {
+                'action': 'query',
+                'format': 'json',
+                'generator': 'search',
+                'gsrsearch': f'filetype:bitmap {termo.strip()}',
+                'gsrnamespace': 6,
+                'gsrlimit': 3,
+                'prop': 'imageinfo',
+                'iiprop': 'url',
+                'iiurlwidth': 800,
+            }
+            r = requests.get(url, params=params, headers=headers, timeout=10).json()
+            pages = r.get('query', {}).get('pages', {})
+            for p in pages.values():
+                info = p.get('imageinfo', [{}])[0]
+                img_url = info.get('thumburl') or info.get('url')
+                if img_url and not img_url.lower().endswith(('.tif', '.tiff', '.pdf', '.svg')):
+                    img_bytes = requests.get(img_url, headers=headers, timeout=10).content
+                    if len(img_bytes) > 1500:
+                        return img_bytes, img_url
+        except Exception:
+            continue
     return None, None
 
 # ==============================================================================
@@ -699,7 +705,7 @@ REGRAS OBRIGATÓRIAS:
                     sec3 = (
                         "🎬 Filme Sugerido: 'Tempos Modernos' (Classificação Livre) - Analisar a cena da esteira de produção.\n"
                         "🎧 Podcast: 'História em Meia Hora' - Episódio: A Revolução Industrial.\n"
-                        "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
+                          "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
                     )
                     sec4 = (
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
