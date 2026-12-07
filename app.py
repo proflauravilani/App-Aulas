@@ -129,6 +129,34 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
         })
 
     return opcoes
+import requests
+
+def buscar_imagem_wikimedia(termo):
+    """Busca a primeira imagem histórica/mapa livre na Wikimedia Commons."""
+    if not termo or not termo.strip():
+        return None, None
+    try:
+        url = 'https://wikimedia.org'
+        params = {
+            'action': 'query',
+            'format': 'json',
+            'generator': 'search',
+            'gsrsearch': f'filetype:bitmap {termo}',
+            'gsrnamespace': 6,
+            'gsrlimit': 1,
+            'prop': 'imageinfo',
+            'iiprop': 'url',
+        }
+        headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0'}
+        r = requests.get(url, params=params, headers=headers, timeout=10).json()
+        pages = r.get('query', {}).get('pages', {})
+        for p in pages.values():
+            img_url = p['imageinfo'][0]['url']
+            img_bytes = requests.get(img_url, headers=headers, timeout=10).content
+            return img_bytes, img_url
+    except Exception:
+        pass
+    return None, None
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
@@ -193,8 +221,16 @@ def add_callout_box(doc, title, text_content, border_color='1B365D', bg_color='F
 
 
 def criar_docx_profissional(
-    titulo, disciplina, ano_serie, trimestre, habilidade, objeto,
-    conteudo_detalhado, texto_quadro, registro_rco, paee_info="", midias_info=""
+    titulo,
+    disciplina,
+    ano_serie,
+    trimestre,
+    habilidade,
+    objeto,
+    conteudo_detalhado,
+    texto_quadro,
+    registro_rco,
+    img_bytes=None,
 ):
     """Gera um arquivo .docx profissional e padronizado contendo o Plano de Aula,
 
@@ -239,6 +275,14 @@ def criar_docx_profissional(
           cell.text = str(meta_data[row_idx][col_idx])            
 
     # 1. Roteiro Pedagógico
+    if img_bytes:
+    try:
+      p_img = doc.add_paragraph()
+      p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+      p_img.add_run().add_picture(io.BytesIO(img_bytes), width=Inches(4.5))
+    except Exception:
+      pass
+
     h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
     if h1.runs:
         h1.runs[0].font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
@@ -553,6 +597,12 @@ with aba1:
         st.markdown('---')
         st.markdown('### 🎬 3. Repertório Cultural & Mídias')
         incluir_midias = st.checkbox('Gerar recomendações automáticas de Filmes, Podcasts (ex: História em Meia Hora) e YouTube (ex: Parabólica)', value=True, key='cb_incluir_midias')
+        termo_imagem = st.text_input(
+        '🖼️ Buscar Imagem Histórica / Mapa Automático (Wikimedia):',
+        value=val_tema,
+        key=f'input_img_{val_tema}',
+        help='Deixe em branco se não quiser imagem ou ajuste o termo de busca (ex: Oliver Cromwell, Revolucao Industrial).',
+    )
 
         btn_gerar_aba1 = st.button(
             '🚀 Gerar Aula Dialogada, Mídias & RCO (Gemini API)',
