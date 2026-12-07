@@ -144,21 +144,22 @@ import requests
 import urllib.parse
 
 def buscar_imagem_wikimedia(lista_termos):
-    """Busca a imagem principal via REST API oficial da Wikipedia em Português."""
     headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0 (educacao@pr.gov.br)'}
-    base_pt = 'https://wikipedia.org'
-    for termo in lista_termos:
-        if not termo or len(termo.strip()) < 3:
+    dominio = 'pt.wikipedia.org'
+    for t in lista_termos:
+        if not t:
+            continue
+        t_limpo = re.sub(r'\(.*?\)', '', str(t)).split(':')[0].split('.')[0].strip()
+        if len(t_limpo) < 3:
             continue
         try:
-            q = urllib.parse.quote(termo.strip())
-            search_url = f'{base_pt}/w/api.php?action=opensearch&search={q}&limit=2&format=json'
+            q = urllib.parse.quote(t_limpo)
+            search_url = f'https://{dominio}/w/api.php?action=opensearch&search={q}&limit=3&format=json'
             res_search = requests.get(search_url, headers=headers, timeout=8).json()
             titulos = res_search[1] if len(res_search) > 1 else []
-
             for titulo in titulos:
                 t_q = urllib.parse.quote(titulo)
-                sum_url = f'{base_pt}/api/rest_v1/page/summary/{t_q}'
+                sum_url = f'https://{dominio}/api/rest_v1/page/summary/{t_q}'
                 res_sum = requests.get(sum_url, headers=headers, timeout=8).json()
                 img_url = res_sum.get('thumbnail', {}).get('source') or res_sum.get('originalimage', {}).get('source')
                 if img_url and not img_url.lower().endswith('.svg'):
@@ -174,23 +175,29 @@ def buscar_imagem_wikimedia(lista_termos):
     return None, None
 
 def salvar_aula_sheets(registro):
-    url_sheets = st.secrets.get('BIBLIOTECA_URL', '')
-    if url_sheets:
-        try:
-            requests.post(url_sheets, json=registro, timeout=10)
-        except Exception:
-            pass
+    url_sheets = st.secrets.get('BIBLIOTECA_URL', '').strip()
+    if not url_sheets:
+        return False, 'BIBLIOTECA_URL não encontrada nos Secrets.'
+    try:
+        r = requests.post(url_sheets, json=registro, timeout=12, allow_redirects=True)
+        return (r.status_code == 200), f'Status {r.status_code}'
+    except Exception as e:
+        return False, str(e)
 
 def carregar_aulas_sheets():
-    url_sheets = st.secrets.get('BIBLIOTECA_URL', '')
-    if url_sheets:
-        try:
-            r = requests.get(url_sheets, timeout=10)
-            if r.status_code == 200:
-                return r.json()
-        except Exception:
-            pass
+    url_sheets = st.secrets.get('BIBLIOTECA_URL', '').strip()
+    if not url_sheets:
+        return []
+    try:
+        r = requests.get(url_sheets, timeout=12, allow_redirects=True)
+        if r.status_code == 200:
+            dados = r.json()
+            if isinstance(dados, list):
+                return dados
+    except Exception:
+        pass
     return []
+
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
@@ -493,20 +500,18 @@ st.set_page_config(
 # BLOQUEIO DE ACESSO POR SENHA
 # ==============================================================================
 senha_correta = st.secrets.get("SENHA_APP", "")
-if senha_correta:
-    if "autenticado" not in st.session_state:
-        st.session_state["autenticado"] = False
-    if not st.session_state["autenticado"]:
-        st.title("🔐 Acesso Restrito - Gerador Pedagógico")
-        st.markdown("Digite a senha da professora para acessar a plataforma e as planilhas.")
+if senha_correta and not st.session_state.get("autenticado", False):
+    st.title("🔐 Acesso Restrito - Gerador Pedagógico")
+    with st.form("form_login"):
         senha_digitada = st.text_input("Senha de acesso:", type="password")
-        if st.button("Entrar", type="primary"):
+        entrou = st.form_submit_button("Entrar", type="primary")
+        if entrou:
             if senha_digitada == senha_correta:
                 st.session_state["autenticado"] = True
                 st.rerun()
             else:
-                st.error("❌ Senha incorreta. Tente novamente.")
-        st.stop()
+                st.error("❌ Senha incorreta.")
+    st.stop()
 
 st.title('📚 Plataforma de Gestão Pedagógica - CHSA & RCO')
 st.markdown('**Ciências Humanas e Sociais Aplicadas** | Integração BNCC, CREP-PR, IA Gemini & DOCX')
@@ -881,6 +886,11 @@ with aba2:
     btn_gerar_aba2 = st.button('🚀 Gerar Avaliação Regular e Versão Adaptada PAEE', type='primary', key='btn_gerar_aba2')
 
     if btn_gerar_aba2:
+              contexto_aulas = '\n'.join(aulas_escolhidas_av) if aulas_escolhidas_av else f"{tema_aula} ({componente_sel} - {ano_serie_sel}) - Habilidade: {hab_codigo}"
+        prompt_aba2 = f"""
+Elabore um instrumento de avaliação completo baseado EXCLUSIVAMENTE nas seguintes aulas já ministradas à turma:
+{contexto_aulas}
+
         prompt_aba2 = f"""
 Elabore um instrumento de avaliação completo sobre {tema_aula} ({componente_sel} - {ano_serie_sel}) alinhado à habilidade {hab_codigo}.
 
@@ -1110,9 +1120,28 @@ Estruture a resposta em:
 # 7. ABA 5: BIBLIOTECA DE ARQUIVOS GERADOS & BACKUP
 # ==============================================================================
 with aba5:
-    st.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
-    if st.button('🔄 Atualizar Lista da Planilha Google', key='btn_refresh_bib'):
-        st.session_state['biblioteca_aulas'] = carregar_aulas_sheets()
+    6t.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
+        col_b1, col_b2 = st.columns(2)
+    with col_b1:
+        if st.button('🔄 Carregar Histórico da Planilha Google', key='btn_refresh_bib', use_container_width=True):
+            dados_nuvem = carregar_aulas_sheets()
+            if dados_nuvem:
+                st.session_state['biblioteca_aulas'] = dados_nuvem
+                st.success(f'✅ {len(dados_nuvem)} aula(s) carregada(s) da Planilha Google!')
+            else:
+                st.warning('⚠️ A planilha ainda está vazia ou a URL nos Secrets precisa de permissão "Qualquer pessoa".')
+    with col_b2:
+        if st.button('☁️ Enviar Aulas desta Sessão para a Planilha Google', key='btn_push_bib', use_container_width=True):
+            enviadas = 0
+            for reg in st.session_state.get('biblioteca_aulas', []):
+                ok, msg = salvar_aula_sheets(reg)
+                if ok:
+                    enviadas += 1
+            if enviadas > 0:
+                st.success(f'✅ {enviadas} aula(s) gravada(s) na Planilha Google!')
+            else:
+                st.error('❌ Não foi possível gravar. Verifique se BIBLIOTECA_URL está nos Secrets e publicada como "Qualquer pessoa".')
+
 
     if not st.session_state.get('biblioteca_aulas'):
         st.session_state['biblioteca_aulas'] = carregar_aulas_sheets()
