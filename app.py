@@ -449,11 +449,12 @@ df_pei = pd.read_excel(arquivo_pei) if arquivo_pei else pd.DataFrame()
 # 5. ABAS DA APLICAÇÃO
 # ==============================================================================
 
-aba1, aba2, aba3, aba4 = st.tabs([
+aba1, aba2, aba3, aba4, aba5 = st.tabs([
     '📖 Aba 1: Plano & Aula Dialogada',
     '📝 Aba 2: Avaliações & PAEE',
-    '🏛️ Aba 3: Jogo POLIS (IA & Glide)',
+    '🏛️ Aba 3: Jogo POLIS',
     '🗓️ Aba 4: Projetos & Datas',
+    '📚 Aba 5: Biblioteca de Aulas',
 ])
 
 # ------------------------------------------------------------------------------
