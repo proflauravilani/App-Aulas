@@ -142,10 +142,11 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
 import requests
 
 def buscar_imagem_wikimedia(lista_termos):
-    """Busca a imagem principal do verbete na Wikipedia em Português para cada termo da lista."""
+    """Busca a imagem principal do verbete na Wikipedia em Português com Referer válido."""
     url = 'https://wikipedia.org'
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Referer': 'https://wikipedia.org'
     }
 
     for termo in lista_termos:
@@ -159,7 +160,7 @@ def buscar_imagem_wikimedia(lista_termos):
                 'gsrsearch': termo.strip(),
                 'gsrlimit': 3,
                 'prop': 'pageimages',
-                'pithumbsize': 800,
+                'pithumbsize': 640,
             }
             r = requests.get(url, params=params, headers=headers, timeout=10).json()
             pages = r.get('query', {}).get('pages', {})
@@ -167,9 +168,9 @@ def buscar_imagem_wikimedia(lista_termos):
                 thumb = p.get('thumbnail', {})
                 img_url = thumb.get('source')
                 if img_url and not img_url.lower().endswith('.svg'):
-                    img_bytes = requests.get(img_url, headers=headers, timeout=10).content
-                    if len(img_bytes) > 1500:
-                        return img_bytes, img_url
+                    img_resp = requests.get(img_url, headers=headers, timeout=10)
+                    if img_resp.status_code == 200 and len(img_resp.content) > 1500:
+                        return img_resp.content, img_url
         except Exception:
             continue
     return None, None
