@@ -1082,6 +1082,6 @@ with aba5:
         st.download_button(
             label='📥 Baixar esta aula em .DOCX',
             data=doc_item,
-            gerar_nome_arquivo(item['Componente'], item['Serie'], item['Trimestre'], item['Tema'], 'docx'),
+            file_name=gerar_nome_arquivo(item['Componente'], item['Serie'], item['Trimestre'], item['Tema'], 'docx'),
             key=f'dl_bib_{i}',
         )
