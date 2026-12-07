@@ -1117,8 +1117,8 @@ Estruture a resposta em:
 # 7. ABA 5: BIBLIOTECA DE ARQUIVOS GERADOS & BACKUP
 # ==============================================================================
 with aba5:
-    wst.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
-        col_b1, col_b2 = st.columns(2)
+    st.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
+    col_b1, col_b2 = st.columns(2)
     with col_b1:
         if st.button('🔄 Carregar Histórico da Planilha Google', key='btn_refresh_bib', use_container_width=True):
             dados_nuvem = carregar_aulas_sheets()
@@ -1138,6 +1138,7 @@ with aba5:
                 st.success(f'✅ {enviadas} aula(s) gravada(s) na Planilha Google!')
             else:
                 st.error('❌ Não foi possível gravar. Verifique se BIBLIOTECA_URL está nos Secrets e publicada como "Qualquer pessoa".')
+
 
 
     if not st.session_state.get('biblioteca_aulas'):
