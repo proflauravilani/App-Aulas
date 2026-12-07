@@ -725,7 +725,7 @@ REGRAS OBRIGATÓRIAS:
             st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
             st.success(st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')))
 
-                        docx_bytes = criar_docx_profissional(
+            docx_bytes = criar_docx_profissional(
                 titulo=tema_aula,
                 disciplina=componente_sel,
                 ano_serie=ano_serie_sel,
