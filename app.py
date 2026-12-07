@@ -507,7 +507,7 @@ with aba1:
             val_hab = 'EM13CHS401 / EF08HI03'
             val_obj = 'Mudanças no processo produtivo, pioneirismo inglês e emergência da classe operária.'
 
-                tema_aula = st.text_input('Tema / Título da Aula', value=val_tema, key=f'input_tema_{val_tema}')
+        tema_aula = st.text_input('Tema / Título da Aula', value=val_tema, key=f'input_tema_{val_tema}')
         hab_codigo = st.text_input('Código da Habilidade (BNCC / CREP)', value=val_hab, key=f'input_hab_{val_tema}')
         obj_conhecimento = st.text_area('Objeto de Conhecimento / Objetivo', value=val_obj, key=f'input_obj_{val_tema}')
         duracao_min = st.slider('Duração da Aula (minutos)', 45, 100, 50, key='slider_duracao')
