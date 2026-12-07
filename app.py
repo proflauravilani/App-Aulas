@@ -1117,7 +1117,7 @@ Estruture a resposta em:
 # 7. ABA 5: BIBLIOTECA DE ARQUIVOS GERADOS & BACKUP
 # ==============================================================================
 with aba5:
-    6t.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
+    wst.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
         col_b1, col_b2 = st.columns(2)
     with col_b1:
         if st.button('🔄 Carregar Histórico da Planilha Google', key='btn_refresh_bib', use_container_width=True):
