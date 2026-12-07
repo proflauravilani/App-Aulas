@@ -141,40 +141,55 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
     return opcoes
 import requests
 
-def buscar_imagem_wikimedia(lista_termos):
-    """Busca a imagem principal do verbete na Wikipedia em Português com Referer válido."""
-    url = 'https://wikipedia.org'
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Referer': 'https://wikipedia.org'
-    }
+import urllib.parse
 
+def buscar_imagem_wikimedia(lista_termos):
+    """Busca a imagem principal via REST API oficial da Wikipedia em Português (não bloqueada na nuvem)."""
+    headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0 (educacao@pr.gov.br)'}
     for termo in lista_termos:
         if not termo or len(termo.strip()) < 3:
             continue
         try:
-            params = {
-                'action': 'query',
-                'format': 'json',
-                'generator': 'search',
-                'gsrsearch': termo.strip(),
-                'gsrlimit': 3,
-                'prop': 'pageimages',
-                'pithumbsize': 640,
-            }
-            r = requests.get(url, params=params, headers=headers, timeout=10).json()
-            pages = r.get('query', {}).get('pages', {})
-            for p in sorted(pages.values(), key=lambda x: x.get('index', 99)):
-                thumb = p.get('thumbnail', {})
-                img_url = thumb.get('source')
+            # 1. Descobre o título exato do artigo na Wikipedia PT
+            search_url = f"https://wikipedia.org{urllib.parse.quote(termo.strip())}&limit=2&format=json"
+            res_search = requests.get(search_url, headers=headers, timeout=8).json()
+            titulos = res_search[1] if len(res_search) > 1 else []
+
+            for titulo in titulos:
+                # 2. Puxa o resumo oficial do artigo (que sempre traz a imagem principal)
+                sum_url = f"https://wikipedia.org{urllib.parse.quote(titulo)}"
+                res_sum = requests.get(sum_url, headers=headers, timeout=8).json()
+                img_url = res_sum.get('thumbnail', {}).get('source') or res_sum.get('originalimage', {}).get('source')
                 if img_url and not img_url.lower().endswith('.svg'):
-                    img_resp = requests.get(img_url, headers=headers, timeout=10)
-                    if img_resp.status_code == 200 and len(img_resp.content) > 1500:
-                        return img_resp.content, img_url
+                    try:
+                        img_bytes = requests.get(img_url, headers=headers, timeout=8).content
+                        if len(img_bytes) > 1000:
+                            return img_bytes, img_url
+                    except Exception:
+                        pass
+                    return None, img_url
         except Exception:
             continue
     return None, None
 
+def salvar_aula_sheets(registro):
+    url_sheets = st.secrets.get('BIBLIOTECA_URL', '')
+    if url_sheets:
+        try:
+            requests.post(url_sheets, json=registro, timeout=10)
+        except Exception:
+            pass
+
+def carregar_aulas_sheets():
+    url_sheets = st.secrets.get('BIBLIOTECA_URL', '')
+    if url_sheets:
+        try:
+            r = requests.get(url_sheets, timeout=10)
+            if r.status_code == 200:
+                return r.json()
+        except Exception:
+            pass
+    return []
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
@@ -741,25 +756,29 @@ REGRAS OBRIGATÓRIAS:
                     else:
                         st.session_state['aba1_img_bytes'] = None
 
-                    st.session_state['biblioteca_aulas'].append({
-                        'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
-                        'Componente': componente_sel,
-                        'Serie': ano_serie_sel,
-                        'Trimestre': trimestre_sel,
-                        'Tema': tema_aula,
-                        'Habilidade': hab_codigo,
-                        'Roteiro': sec1,
-                        'Quadro': sec2,
-                        'RCO': sec4,
-                    })
+                                     registro_novo = {
+                     'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                     'Componente': componente_sel,
+                     'Serie': ano_serie_sel,
+                     'Trimestre': trimestre_sel,
+                     'Tema': tema_aula,
+                     'Habilidade': hab_codigo,
+                     'Roteiro': sec1,
+                     'Quadro': sec2,
+                     'RCO': sec4,
+                     'Img_URL': st.session_state.get('aba1_img_url', '') or '',
+                 }
+                 st.session_state['biblioteca_aulas'].append(registro_novo)
+                 salvar_aula_sheets(registro_novo)
 
-        if 'aba1_sec1' in st.session_state:
-            if st.session_state.get('aba1_img_bytes'):
-                st.image(
-                    st.session_state['aba1_img_bytes'],
-                    caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
-                    use_container_width=True,
-                )
+          if 'aba1_sec1' in st.session_state:
+           img_mostrar = st.session_state.get('aba1_img_bytes') or st.session_state.get('aba1_img_url')
+           if img_mostrar:
+             st.image(
+                 img_mostrar,
+                 caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
+                 use_container_width=True,
+             )
 
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
             st.markdown(st.session_state['aba1_sec1'])
@@ -1075,43 +1094,49 @@ Estruture a resposta em:
 # 7. ABA 5: BIBLIOTECA DE ARQUIVOS GERADOS & BACKUP
 # ==============================================================================
 with aba5:
-  st.subheader('📚 Biblioteca de Aulas Geradas na Sessão')
-  st.markdown('Consulte, baixe novamente ou exporte o histórico das aulas criadas para salvar no seu Google Drive.')
+    st.subheader('📚 Biblioteca Permanente de Aulas (Google Planilhas)')
+    if st.button('🔄 Atualizar Lista da Planilha Google', key='btn_refresh_bib'):
+        st.session_state['biblioteca_aulas'] = carregar_aulas_sheets()
 
-  if not st.session_state.get('biblioteca_aulas'):
-    st.info('Nenhuma aula gerada nesta sessão ainda. Crie uma aula na Aba 1 para salvá-la aqui automaticamente.')
-  else:
-    df_bib = pd.DataFrame(st.session_state['biblioteca_aulas'])
-    st.download_button(
-        label='💾 Exportar Toda a Biblioteca (.CSV para Google Planilhas / Drive)',
-        data=df_bib.to_csv(index=False).encode('utf-8-sig'),
-        file_name=f"Biblioteca_Aulas_{datetime.now().strftime('%Y-%m-%d')}.csv",
-        mime='text/csv',
-        type='primary',
-    )
+    if not st.session_state.get('biblioteca_aulas'):
+        st.session_state['biblioteca_aulas'] = carregar_aulas_sheets()
 
-    st.markdown('---')
-    for i, item in enumerate(reversed(st.session_state['biblioteca_aulas'])):
-      with st.expander(f"📄 {item['Data']} | {item['Componente']} - {item['Serie']} | {item['Tema']}"):
-        st.caption(f"Habilidade: {item['Habilidade']} | {item['Trimestre']}")
-        st.markdown('**Registro RCO:**')
-        st.code(item['RCO'], language=None)
-        st.markdown('**Texto para o Quadro:**')
-        st.code(item['Quadro'], language='markdown')
-        doc_item = criar_docx_profissional(
-            titulo=item['Tema'],
-            disciplina=item['Componente'],
-            ano_serie=item['Serie'],
-            trimestre=item['Trimestre'],
-            habilidade=item['Habilidade'],
-            objeto=item['Tema'],
-            conteudo_detalhado=item['Roteiro'],
-            texto_quadro=item['Quadro'],
-            registro_rco=item['RCO'],
-        )
+    if not st.session_state.get('biblioteca_aulas'):
+        st.info('Nenhuma aula encontrada ainda na planilha. Crie uma aula na Aba 1 para salvá-la automaticamente.')
+    else:
+        df_bib = pd.DataFrame(st.session_state['biblioteca_aulas'])
         st.download_button(
-            label='📥 Baixar esta aula em .DOCX',
-            data=doc_item,
-            file_name=gerar_nome_arquivo(item['Componente'], item['Serie'], item['Trimestre'], item['Tema'], 'docx'),
-            key=f'dl_bib_{i}',
+            label='💾 Exportar Toda a Biblioteca (.CSV)',
+            data=df_bib.to_csv(index=False).encode('utf-8-sig'),
+            file_name=f"Biblioteca_Aulas_{datetime.now().strftime('%Y-%m-%d')}.csv",
+            mime='text/csv',
+            type='primary',
         )
+
+        st.markdown('---')
+        for i, item in enumerate(reversed(st.session_state['biblioteca_aulas'])):
+            with st.expander(f"📄 {item.get('Data', '')} | {item.get('Componente', '')} - {item.get('Serie', '')} | {item.get('Tema', '')}"):
+                st.caption(f"Habilidade: {item.get('Habilidade', '')} | {item.get('Trimestre', '')}")
+                if item.get('Img_URL'):
+                    st.image(item['Img_URL'], width=400)
+                st.markdown('**Registro RCO:**')
+                st.code(item.get('RCO', ''), language=None)
+                st.markdown('**Texto para o Quadro:**')
+                st.code(item.get('Quadro', ''), language='markdown')
+                doc_item = criar_docx_profissional(
+                    titulo=item.get('Tema', ''),
+                    disciplina=item.get('Componente', ''),
+                    ano_serie=item.get('Serie', ''),
+                    trimestre=item.get('Trimestre', ''),
+                    habilidade=item.get('Habilidade', ''),
+                    objeto=item.get('Tema', ''),
+                    conteudo_detalhado=item.get('Roteiro', ''),
+                    texto_quadro=item.get('Quadro', ''),
+                    registro_rco=item.get('RCO', ''),
+                )
+                st.download_button(
+                    label='📥 Baixar esta aula em .DOCX',
+                    data=doc_item,
+                    file_name=gerar_nome_arquivo(item.get('Componente', 'Aula'), item.get('Serie', ''), item.get('Trimestre', ''), item.get('Tema', ''), 'docx'),
+                    key=f'dl_bib_{i}',
+                )
