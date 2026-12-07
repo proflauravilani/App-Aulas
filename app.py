@@ -685,7 +685,7 @@ REGRAS OBRIGATÓRIAS:
             with st.spinner('Conectando à Gemini API para criar a aula integral...'):
                 resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-                                if erro:
+                if erro:
                     st.warning(erro)
                     st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
                     sec1 = (
