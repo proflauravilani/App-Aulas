@@ -276,12 +276,12 @@ def criar_docx_profissional(
 
     # 1. Roteiro Pedagógico
     if img_bytes:
-    try:
-      p_img = doc.add_paragraph()
-      p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-      p_img.add_run().add_picture(io.BytesIO(img_bytes), width=Inches(4.5))
-    except Exception:
-      pass
+      try:
+        p_img = doc.add_paragraph()
+        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_img.add_run().add_picture(io.BytesIO(img_bytes), width=Inches(4.5))
+      except Exception:
+        pass
 
     h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
     if h1.runs:
