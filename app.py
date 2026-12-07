@@ -4,6 +4,9 @@ import re
 import time
 import pandas as pd
 import streamlit as st
+from datetime import datetime
+if 'biblioteca_aulas' not in st.session_state:
+  st.session_state['biblioteca_aulas'] = []
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -603,6 +606,18 @@ REGRAS OBRIGATÓRIAS:
                     st.session_state['aba1_sec2'] = sec2
                     st.session_state['aba1_sec3'] = sec3
                     st.session_state['aba1_sec4'] = sec4
+                    
+                    st.session_state['biblioteca_aulas'].append({
+                        'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                        'Componente': componente_sel,
+                        'Serie': ano_serie_sel,
+                        'Trimestre': trimestre_sel,
+                        'Tema': tema_aula,
+                        'Habilidade': hab_codigo,
+                        'Roteiro': sec1,
+                        'Quadro': sec2,
+                        'RCO': sec4,
+                    })
 
 
         if 'aba1_sec1' in st.session_state:
