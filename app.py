@@ -142,9 +142,11 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
 import requests
 
 def buscar_imagem_wikimedia(lista_termos):
-    """Testa uma lista de termos em ordem de prioridade na Wikimedia Commons até encontrar uma imagem válida."""
-    url = 'https://wikimedia.org'
-    headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0 (contato@escola.pr.gov.br)'}
+    """Busca a imagem principal do verbete na Wikipedia em Português para cada termo da lista."""
+    url = 'https://wikipedia.org'
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    }
 
     for termo in lista_termos:
         if not termo or len(termo.strip()) < 3:
@@ -154,25 +156,24 @@ def buscar_imagem_wikimedia(lista_termos):
                 'action': 'query',
                 'format': 'json',
                 'generator': 'search',
-                'gsrsearch': f'filetype:bitmap {termo.strip()}',
-                'gsrnamespace': 6,
+                'gsrsearch': termo.strip(),
                 'gsrlimit': 3,
-                'prop': 'imageinfo',
-                'iiprop': 'url',
-                'iiurlwidth': 800,
+                'prop': 'pageimages',
+                'pithumbsize': 800,
             }
             r = requests.get(url, params=params, headers=headers, timeout=10).json()
             pages = r.get('query', {}).get('pages', {})
-            for p in pages.values():
-                info = p.get('imageinfo', [{}])[0]
-                img_url = info.get('thumburl') or info.get('url')
-                if img_url and not img_url.lower().endswith(('.tif', '.tiff', '.pdf', '.svg')):
+            for p in sorted(pages.values(), key=lambda x: x.get('index', 99)):
+                thumb = p.get('thumbnail', {})
+                img_url = thumb.get('source')
+                if img_url and not img_url.lower().endswith('.svg'):
                     img_bytes = requests.get(img_url, headers=headers, timeout=10).content
                     if len(img_bytes) > 1500:
                         return img_bytes, img_url
         except Exception:
             continue
     return None, None
+
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
