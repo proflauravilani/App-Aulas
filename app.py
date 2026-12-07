@@ -753,6 +753,13 @@ REGRAS OBRIGATÓRIAS:
                     })
 
         if 'aba1_sec1' in st.session_state:
+            if st.session_state.get('aba1_img_bytes'):
+                st.image(
+                    st.session_state['aba1_img_bytes'],
+                    caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
+                    use_container_width=True,
+                )
+
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
             st.markdown(st.session_state['aba1_sec1'])
 
