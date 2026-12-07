@@ -230,8 +230,11 @@ def criar_docx_profissional(
     conteudo_detalhado,
     texto_quadro,
     registro_rco,
+    paee_info='',
+    midias_info='',
     img_bytes=None,
 ):
+
     """Gera um arquivo .docx profissional e padronizado contendo o Plano de Aula,
 
     Roteiro Dialogado, Texto de Quadro, Registro RCO, Adaptações PAEE e Mídias.
@@ -722,7 +725,7 @@ REGRAS OBRIGATÓRIAS:
             st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
             st.success(st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')))
 
-            docx_bytes = criar_docx_profissional(
+                        docx_bytes = criar_docx_profissional(
                 titulo=tema_aula,
                 disciplina=componente_sel,
                 ano_serie=ano_serie_sel,
@@ -733,8 +736,10 @@ REGRAS OBRIGATÓRIAS:
                 texto_quadro=st.session_state['aba1_sec2'],
                 registro_rco=st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')),
                 paee_info=f"Estudantes PAEE: {', '.join(necessidades_paee_aba1)}\nEstratégias PEI: {estrategias_pei_aba1}",
-                midias_info=st.session_state.get('aba1_sec3', '')
+                midias_info=st.session_state.get('aba1_sec3', ''),
+                img_bytes=st.session_state.get('aba1_img_bytes'),
             )
+
 
             st.download_button(
                 label='📥 Baixar Plano Completo em .DOCX Profissional',
