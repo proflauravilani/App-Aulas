@@ -908,3 +908,47 @@ Estruture a resposta em:
 """)
             else:
                 st.markdown(txt_proj)
+  # ==============================================================================
+# 7. ABA 5: BIBLIOTECA DE ARQUIVOS GERADOS & BACKUP
+# ==============================================================================
+with aba5:
+  st.subheader('📚 Biblioteca de Aulas Geradas na Sessão')
+  st.markdown('Consulte, baixe novamente ou exporte o histórico das aulas criadas para salvar no seu Google Drive.')
+
+  if not st.session_state.get('biblioteca_aulas'):
+    st.info('Nenhuma aula gerada nesta sessão ainda. Crie uma aula na Aba 1 para salvá-la aqui automaticamente.')
+  else:
+    df_bib = pd.DataFrame(st.session_state['biblioteca_aulas'])
+    st.download_button(
+        label='💾 Exportar Toda a Biblioteca (.CSV para Google Planilhas / Drive)',
+        data=df_bib.to_csv(index=False).encode('utf-8-sig'),
+        file_name=f"Biblioteca_Aulas_{datetime.now().strftime('%Y%m%d')}.csv",
+        mime='text/csv',
+        type='primary',
+    )
+
+    st.markdown('---')
+    for i, item in enumerate(reversed(st.session_state['biblioteca_aulas'])):
+      with st.expander(f"📄 {item['Data']} | {item['Componente']} - {item['Serie']} | {item['Tema']}"):
+        st.caption(f"Habilidade: {item['Habilidade']} | {item['Trimestre']}")
+        st.markdown('**Registro RCO:**')
+        st.code(item['RCO'], language=None)
+        st.markdown('**Texto para o Quadro:**')
+        st.code(item['Quadro'], language='markdown')
+        doc_item = criar_docx_profissional(
+            titulo=item['Tema'],
+            disciplina=item['Componente'],
+            ano_serie=item['Serie'],
+            trimestre=item['Trimestre'],
+            habilidade=item['Habilidade'],
+            objeto=item['Tema'],
+            conteudo_detalhado=item['Roteiro'],
+            texto_quadro=item['Quadro'],
+            registro_rco=item['RCO'],
+        )
+        st.download_button(
+            label='📥 Baixar esta aula em .DOCX',
+            data=doc_item,
+            file_name=f"Aula_{i+1}_{item['Componente']}.docx",
+            key=f'dl_bib_{i}',
+        )
