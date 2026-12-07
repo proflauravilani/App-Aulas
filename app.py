@@ -711,21 +711,21 @@ REGRAS OBRIGATÓRIAS:
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
                         "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
                     )
-                                else:
-                    partes = resposta_txt.split('---SECAO')
-                    sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
-                    sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
-                    sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
-                    sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
-                
-                    st.session_state['aba1_sec1'] = sec1
-                    st.session_state['aba1_sec2'] = sec2
-                    st.session_state['aba1_sec3'] = sec3
-                    st.session_state['aba1_sec4'] = sec4
-
-                    termos_parenteses = re.findall(r'\(([^)]+)\)', hab_codigo)
-                    termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
-                    tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
+                    else:
+                        partes = resposta_txt.split('---SECAO')
+                        sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
+                        sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
+                        sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
+                        sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
+                    
+                        st.session_state['aba1_sec1'] = sec1
+                        st.session_state['aba1_sec2'] = sec2
+                        st.session_state['aba1_sec3'] = sec3
+                        st.session_state['aba1_sec4'] = sec4
+    
+                        termos_parenteses = re.findall(r'\(([^)]+)\)', hab_codigo)
+                        termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
+                        tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
 
                     if incluir_imagem:
                         lista_busca = [termo_imagem, termo_hab, tema_curto]
