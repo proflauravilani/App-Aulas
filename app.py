@@ -711,7 +711,7 @@ REGRAS OBRIGATÓRIAS:
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
                         "a transição para a maquinofatura e a disciplina fabril. Atividade adaptada para estudantes PAEE com apoio visual."
                     )
-                else:
+                                else:
                     partes = resposta_txt.split('---SECAO')
                     sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
                     sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
@@ -722,6 +722,18 @@ REGRAS OBRIGATÓRIAS:
                     st.session_state['aba1_sec2'] = sec2
                     st.session_state['aba1_sec3'] = sec3
                     st.session_state['aba1_sec4'] = sec4
+
+                    termos_parenteses = re.findall(r'\(([^)]+)\)', hab_codigo)
+                    termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
+                    tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
+
+                    if incluir_imagem:
+                        lista_busca = [termo_imagem, termo_hab, tema_curto]
+                        img_b, img_u = buscar_imagem_wikimedia(lista_busca)
+                        st.session_state['aba1_img_bytes'] = img_b
+                        st.session_state['aba1_img_url'] = img_u
+                    else:
+                        st.session_state['aba1_img_bytes'] = None
                     
                     st.session_state['biblioteca_aulas'].append({
                         'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
@@ -734,7 +746,6 @@ REGRAS OBRIGATÓRIAS:
                         'Quadro': sec2,
                         'RCO': sec4,
                     })
-
 
         if 'aba1_sec1' in st.session_state:
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
