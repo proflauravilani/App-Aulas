@@ -749,7 +749,7 @@ REGRAS OBRIGATÓRIAS:
                     termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
                     tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
 
-                                        if incluir_imagem:
+                    if incluir_imagem:
                         lista_busca = [termo_imagem, termo_hab, tema_curto]
                         img_b, img_u = buscar_imagem_wikimedia(lista_busca)
                         st.session_state['aba1_img_bytes'] = img_b
