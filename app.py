@@ -774,13 +774,26 @@ REGRAS OBRIGATÓRIAS:
                     salvar_aula_sheets(registro_novo)
 
         if 'aba1_sec1' in st.session_state:
+            st.markdown('#### 🖼️ Recurso Visual da Aula')
             img_mostrar = st.session_state.get('aba1_img_bytes') or st.session_state.get('aba1_img_url')
             if img_mostrar:
                 st.image(
                     img_mostrar,
-                    caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
+                    caption=f"Fonte: {st.session_state.get('aba1_img_url', 'Wikipedia')}",
                     use_container_width=True,
                 )
+            else:
+                st.info('💡 Nenhuma imagem encontrada para o termo longo. Digite 1 ou 2 palavras-chave abaixo (ex: Iluminismo, Revolucao Francesa) e clique em Buscar:')
+                col_img1, col_img2 = st.columns([3, 1])
+                with col_img1:
+                    novo_termo_img = st.text_input('Palavra-chave visual:', placeholder='Ex: Leonardo da Vinci', label_visibility='collapsed', key='busca_rapida_img')
+                with col_img2:
+                    if st.button('🔍 Buscar Foto', key='btn_busca_rapida_img'):
+                        b_new, u_new = buscar_imagem_wikimedia([novo_termo_img])
+                        st.session_state['aba1_img_bytes'] = b_new
+                        st.session_state['aba1_img_url'] = u_new
+                        st.rerun()
+
 
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
 
