@@ -21,6 +21,16 @@ try:
     HAS_GENAI = True
 except ImportError:
     HAS_GENAI = False
+import unicodedata
+
+def gerar_nome_arquivo(disciplina, serie, trimestre, tema, extensao='docx'):
+    texto_bruto = f"{disciplina}_{serie}_{trimestre}_{tema[:35]}"
+    sem_acentos = ''.join(
+        c for c in unicodedata.normalize('NFD', texto_bruto)
+        if unicodedata.category(c) != 'Mn'
+    )
+    limpo = re.sub(r'[^a-zA-Z0-9]+', '_', sem_acentos).strip('_')
+    return f"{limpo}.{extensao}"
 
 
 # ==============================================================================
@@ -601,12 +611,20 @@ with aba1:
         st.markdown('---')
         st.markdown('### 🎬 3. Repertório Cultural & Mídias')
         incluir_midias = st.checkbox('Gerar recomendações automáticas de Filmes, Podcasts (ex: História em Meia Hora) e YouTube (ex: Parabólica)', value=True, key='cb_incluir_midias')
-        termo_imagem = st.text_input(
-        '🖼️ Buscar Imagem Histórica / Mapa Automático (Wikimedia):',
-        value=val_tema,
-        key=f'input_img_{val_tema}',
-        help='Deixe em branco se não quiser imagem ou ajuste o termo de busca (ex: Oliver Cromwell, Revolucao Industrial).',
+        incluir_imagem = st.checkbox(
+          '🖼️ Incluir Imagem Histórica / Mapa Automático (Wikimedia)',
+          value=True,
+          key='chk_img_aba1',
     )
+        termo_imagem = ''
+        if incluir_imagem:
+          sugestao_curta = re.sub(r'\(.*?\)', '', val_tema.split(':')[-1]).strip()
+          termo_imagem = st.text_input(
+              'Termo para busca na Wikimedia (edite se quiser algo específico, ex: Leonardo da Vinci):',
+              value=sugestao_curta,
+              key=f'input_img_{val_tema}',
+      )
+
 
         btn_gerar_aba1 = st.button(
             '🚀 Gerar Aula Dialogada, Mídias & RCO (Gemini API)',
@@ -744,7 +762,7 @@ REGRAS OBRIGATÓRIAS:
             st.download_button(
                 label='📥 Baixar Plano Completo em .DOCX Profissional',
                 data=docx_bytes,
-                file_name=f'Plano_Aula_{componente_sel}_{ano_serie_sel}.docx',
+                file_name=gerar_nome_arquivo(componente_sel, ano_serie_sel, trimestre_sel, tema_aula, 'docx'),
                 mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                 use_container_width=True,
                 key='btn_download_docx_aba1',
@@ -830,6 +848,28 @@ Escreva **duas** mudanças que aconteceram na vida dos trabalhadores após a che
 """)
             else:
                 st.markdown(txt_av)
+                doc_av = Document()
+                h_av = doc_av.add_heading(f'Avaliação - {tema_aula}', level=1)
+                h_av.runs[0].font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+                doc_av.add_paragraph(f'{componente_sel} | {ano_serie_sel} | {trimestre_sel} | Habilidade: {hab_codigo}')
+                for linha in txt_av.split('\n'):
+                    if linha.strip():
+                        p = doc_av.add_paragraph()
+                        for i, parte in enumerate(linha.split('**')):
+                            r = p.add_run(parte)
+                            if i % 2 == 1:
+                                r.bold = True
+                buf_av = io.BytesIO()
+                doc_av.save(buf_av)
+                buf_av.seek(0)
+                st.download_button(
+                    label='📥 Baixar Avaliações (Regular + PAEE) em .DOCX',
+                    data=buf_av.getvalue(),
+                    file_name=gerar_nome_arquivo(componente_sel, ano_serie_sel, trimestre_sel, f'Avaliacao_{tema_aula}', 'docx'),
+                    mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    key='dl_aba2_docx',
+                )
+
 
 # ------------------------------------------------------------------------------
 # ABA 3: JOGO POLIS (COM GERADOR DE IA & INTEGRAÇÃO GLIDE / GOOGLE SHEETS)
@@ -1015,7 +1055,7 @@ with aba5:
     st.download_button(
         label='💾 Exportar Toda a Biblioteca (.CSV para Google Planilhas / Drive)',
         data=df_bib.to_csv(index=False).encode('utf-8-sig'),
-        file_name=f"Biblioteca_Aulas_{datetime.now().strftime('%Y%m%d')}.csv",
+        file_name=f"Biblioteca_Aulas_{datetime.now().strftime('%Y-%m-%d')}.csv",
         mime='text/csv',
         type='primary',
     )
@@ -1042,6 +1082,6 @@ with aba5:
         st.download_button(
             label='📥 Baixar esta aula em .DOCX',
             data=doc_item,
-            file_name=f"Aula_{i+1}_{item['Componente']}.docx",
+            gerar_nome_arquivo(item['Componente'], item['Serie'], item['Trimestre'], item['Tema'], 'docx'),
             key=f'dl_bib_{i}',
         )
