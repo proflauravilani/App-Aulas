@@ -144,20 +144,21 @@ import requests
 import urllib.parse
 
 def buscar_imagem_wikimedia(lista_termos):
-    """Busca a imagem principal via REST API oficial da Wikipedia em Português (não bloqueada na nuvem)."""
+    """Busca a imagem principal via REST API oficial da Wikipedia em Português."""
     headers = {'User-Agent': 'GeradorPedagogicoSeedPR/1.0 (educacao@pr.gov.br)'}
+    base_pt = 'https://wikipedia.org'
     for termo in lista_termos:
         if not termo or len(termo.strip()) < 3:
             continue
         try:
-            # 1. Descobre o título exato do artigo na Wikipedia PT
-            search_url = f"https://wikipedia.org{urllib.parse.quote(termo.strip())}&limit=2&format=json"
+            q = urllib.parse.quote(termo.strip())
+            search_url = f'{base_pt}/w/api.php?action=opensearch&search={q}&limit=2&format=json'
             res_search = requests.get(search_url, headers=headers, timeout=8).json()
             titulos = res_search[1] if len(res_search) > 1 else []
 
             for titulo in titulos:
-                # 2. Puxa o resumo oficial do artigo (que sempre traz a imagem principal)
-                sum_url = f"https://wikipedia.org{urllib.parse.quote(titulo)}"
+                t_q = urllib.parse.quote(titulo)
+                sum_url = f'{base_pt}/api/rest_v1/page/summary/{t_q}'
                 res_sum = requests.get(sum_url, headers=headers, timeout=8).json()
                 img_url = res_sum.get('thumbnail', {}).get('source') or res_sum.get('originalimage', {}).get('source')
                 if img_url and not img_url.lower().endswith('.svg'):
@@ -748,39 +749,41 @@ REGRAS OBRIGATÓRIAS:
                     termo_hab = termos_parenteses[0].split('.')[0].strip() if termos_parenteses else ''
                     tema_curto = re.sub(r'\(.*?\)', '', tema_aula.split(':')[-1]).strip()
 
-                    if incluir_imagem:
+                                        if incluir_imagem:
                         lista_busca = [termo_imagem, termo_hab, tema_curto]
                         img_b, img_u = buscar_imagem_wikimedia(lista_busca)
                         st.session_state['aba1_img_bytes'] = img_b
                         st.session_state['aba1_img_url'] = img_u
                     else:
                         st.session_state['aba1_img_bytes'] = None
+                        st.session_state['aba1_img_url'] = None
 
-                                     registro_novo = {
-                     'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
-                     'Componente': componente_sel,
-                     'Serie': ano_serie_sel,
-                     'Trimestre': trimestre_sel,
-                     'Tema': tema_aula,
-                     'Habilidade': hab_codigo,
-                     'Roteiro': sec1,
-                     'Quadro': sec2,
-                     'RCO': sec4,
-                     'Img_URL': st.session_state.get('aba1_img_url', '') or '',
-                 }
-                 st.session_state['biblioteca_aulas'].append(registro_novo)
-                 salvar_aula_sheets(registro_novo)
+                    registro_novo = {
+                        'Data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                        'Componente': componente_sel,
+                        'Serie': ano_serie_sel,
+                        'Trimestre': trimestre_sel,
+                        'Tema': tema_aula,
+                        'Habilidade': hab_codigo,
+                        'Roteiro': sec1,
+                        'Quadro': sec2,
+                        'RCO': sec4,
+                        'Img_URL': st.session_state.get('aba1_img_url', '') or '',
+                    }
+                    st.session_state['biblioteca_aulas'].append(registro_novo)
+                    salvar_aula_sheets(registro_novo)
 
-          if 'aba1_sec1' in st.session_state:
-           img_mostrar = st.session_state.get('aba1_img_bytes') or st.session_state.get('aba1_img_url')
-           if img_mostrar:
-             st.image(
-                 img_mostrar,
-                 caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
-                 use_container_width=True,
-             )
+        if 'aba1_sec1' in st.session_state:
+            img_mostrar = st.session_state.get('aba1_img_bytes') or st.session_state.get('aba1_img_url')
+            if img_mostrar:
+                st.image(
+                    img_mostrar,
+                    caption='Recurso Visual (Wikipedia / Wikimedia Commons)',
+                    use_container_width=True,
+                )
 
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
+
             st.markdown(st.session_state['aba1_sec1'])
 
             st.markdown('#### 📌 Texto para o Quadro')
