@@ -71,6 +71,13 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
     opcoes = []
     serie_limpa = ano_serie.replace('(EF)', '').replace('(EM)', '').strip().lower()
     comp_limpo = componente.strip().lower()
+    if 'filos' in comp_limpo:
+        comp_crep = 'filosofia'
+    elif 'projeto' in comp_limpo:
+        comp_crep = 'sociologia'
+    else:
+        comp_crep = comp_limpo
+
     trim_limpo = trimestre.strip().lower()
 
     # Localiza os dataframes pelo nome do arquivo (com ou sem .csv)
@@ -110,12 +117,19 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
                 ]
                 if achados:
                     hab_vinculada = ' | '.join(achados[:2])
-            elif not df_crep_em.empty:
+        elif not df_crep_em.empty:
                 f_crep = df_crep_em[
-                    (df_crep_em['Componente'].astype(str).str.lower() == comp_limpo) &
+                    (df_crep_em['Componente'].astype(str).str.lower() == comp_crep) &
                     (df_crep_em['Ano_Serie'].astype(str).str.lower() == serie_limpa)
                 ]
                 achados = [
+                f"{r['Codigo_Habilidade']} ({r['Objeto_Conhecimento']})"
+            for _, r in f_crep.iterrows()
+            if any(p in str(r['Objeto_Conhecimento']).lower() for p in palavras)
+        ]
+        if achados:
+            hab_vinculada = ' | '.join(achados[:2])
+
                     f"{r['Codigo_Habilidade']} ({r['Objeto_Conhecimento']})"
                     for _, r in f_crep.iterrows()
                     if any(p in str(r['Objeto_Conhecimento']).lower() for p in palavras)
@@ -131,13 +145,21 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
                     'objeto': objetivo
                 })
 
-    if not opcoes:
-        opcoes.append({
-            'label': f"⚠️ Sem planejamento cadastrado para {componente} ({ano_serie} - {trimestre})",
-            'tema': '',
-            'habilidade': 'EM13CHS401' if 'série' in serie_limpa else 'EF08HI01',
-            'objeto': ''
-        })
+        if not opcoes:
+            if 'projeto' in comp_limpo:
+                hab_padrao = 'BNCC-CG06 (Autoconhecimento, Autogestão e Projeto de Vida)'
+            elif 'filos' in comp_limpo:
+                hab_padrao = 'EM13CHS101 (Leitura, Interpretação e Argumentação Filosófica)'
+            else:
+                hab_padrao = 'EM13CHS401' if 'série' in serie_limpa else 'EF08HI01'
+    
+            opcoes.append({
+                'label': f"⚠️ Sem planejamento cadastrado para {componente} ({ano_serie} - {trimestre})",
+                'tema': '',
+                'habilidade': hab_padrao,
+                'objeto': '',
+            })
+
 
     return opcoes
 import requests
@@ -550,8 +572,8 @@ if st.sidebar.button('🔍 Testar Conexão da API Key', use_container_width=True
 
 st.sidebar.markdown('---')
 st.sidebar.header('📌 Parâmetros da Aula')
-componente_sel = st.sidebar.selectbox('Componente Curricular', ['História', 'Geografia', 'Filosofia', 'Sociologia'], key='sb_componente')
-ano_serie_sel = st.sidebar.selectbox('Ano / Série', ['8º Ano (EF)', '9º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'], key='sb_ano_serie')
+componente_sel = st.sidebar.selectbox('Componente Curricular', ['História', 'Análise de Textos Filosóficos', 'Filosofia', 'Sociologia', 'Projeto de Vida'], key='sb_componente')
+ano_serie_sel = st.sidebar.selectbox('Ano / Série', ['7º Ano (EF)', '8º Ano (EF)', '9º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'], key='sb_ano_serie')
 trimestre_sel = st.sidebar.selectbox('Trimestre', ['1º Trimestre', '2º Trimestre', '3º Trimestre'], key='sb_trimestre')
 
 # Faixa Etária e Classificação Indicativa Automática
@@ -687,6 +709,12 @@ DADOS DA AULA:
 - Habilidade: {hab_codigo}
 - Objeto de Conhecimento: {obj_conhecimento}
 - Classificação Indicativa Recomendada: {classificacao_etaria}
+- Foco Metodológico Específico: {
+    'Trabalhe leitura guiada de trechos filosóficos curtos, identificação de conceitos-chave, tese e argumentos do autor, conectando com dilemas atuais dos jovens.' if 'filos' in componente_sel.lower()
+    else 'Trabalhe autoconhecimento, competências socioemocionais (empatia, resiliência, foco), escolhas profissionais/acadêmicas e dinâmicas práticas de reflexão.' if 'projeto' in componente_sel.lower()
+    else 'Aprofundamento histórico-social crítico alinhado à BNCC e CREP-PR.'
+}
+
 
 INCLUSÃO PAEE / PEI DA TURMA:
 - Estudantes com: {', '.join(necessidades_paee_aba1)}
