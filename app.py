@@ -4,6 +4,7 @@ import re
 import time
 import pandas as pd
 import streamlit as st
+from PIL import Image
 from datetime import datetime
 if 'biblioteca_aulas' not in st.session_state:
   st.session_state['biblioteca_aulas'] = []
@@ -320,12 +321,17 @@ def criar_docx_profissional(
 
     # 1. Roteiro Pedagógico
     if img_bytes:
-      try:
-        p_img = doc.add_paragraph()
-        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_img.add_run().add_picture(io.BytesIO(img_bytes), width=Inches(4.5))
-      except Exception:
-        pass
+        try:
+            img_pil = Image.open(io.BytesIO(img_bytes)).convert('RGB')
+            buf_png = io.BytesIO()
+            img_pil.save(buf_png, format='PNG')
+            buf_png.seek(0)
+            p_img = doc.add_paragraph()
+            p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_img.add_run().add_picture(buf_png, width=Inches(4.5))
+        except Exception:
+            pass
+
 
     h1 = doc.add_heading('1. Roteiro Pedagógico & Fala Dialogada', level=1)
     if h1.runs:
@@ -335,6 +341,9 @@ def criar_docx_profissional(
         if not linha.strip():
             continue
         p_conteudo = doc.add_paragraph()
+        p_conteudo = doc.add_paragraph()
+        p_conteudo.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
         p_conteudo.paragraph_format.space_after = Pt(4)
         partes = linha.split('**')
         for i, parte in enumerate(partes):
@@ -573,12 +582,13 @@ df_pei = pd.read_excel(arquivo_pei) if arquivo_pei else pd.DataFrame()
 # 5. ABAS DA APLICAÇÃO
 # ==============================================================================
 
-aba1, aba2, aba3, aba4, aba5 = st.tabs([
+aba1, aba2, aba3, aba4, aba5, aba6 = st.tabs([
     '📖 Aba 1: Plano & Aula Dialogada',
     '📝 Aba 2: Avaliações & PAEE',
     '🏛️ Aba 3: Jogo POLIS',
     '🗓️ Aba 4: Projetos & Datas',
     '📚 Aba 5: Biblioteca de Aulas',
+    '📋 Aba 6: Relatórios & Pareceres',
 ])
 
 # ------------------------------------------------------------------------------
@@ -895,7 +905,7 @@ with aba2:
         )
 
     btn_gerar_aba2 = st.button('🚀 Gerar Avaliação Regular e Versão Adaptada PAEE', type='primary', key='btn_gerar_aba2')
-
+  
     if btn_gerar_aba2:
         contexto_aulas = '\n'.join(aulas_escolhidas_av) if aulas_escolhidas_av else f"{tema_aula} ({componente_sel} - {ano_serie_sel}) - Habilidade: {hab_codigo}"
         prompt_aba2 = f"""
@@ -1194,3 +1204,333 @@ with aba5:
                     file_name=gerar_nome_arquivo(item.get('Componente', 'Aula'), item.get('Serie', ''), item.get('Trimestre', ''), item.get('Tema', ''), 'docx'),
                     key=f'dl_bib_{i}',
                 )
+              # ==============================================================================
+# 8. ABA 6: RELATÓRIOS & PARECERES OFICIAIS (ELIAS ABRAHÃO & JOF) - LGPD SAFE
+# ==============================================================================
+with aba6:
+    st.subheader('📋 Gerador de Pareceres Descritivos, Retidos e PAI (Seed-PR)')
+    st.warning('🔒 **Aviso LGPD:** Insira **apenas as iniciais** do(a) estudante (ex: `F.S.` ou `K.M.`) e **nunca** inclua data de nascimento ou diagnósticos clínicos neste formulário. O espaço para o nome completo sai pronto no arquivo Word para preenchimento local antes da impressão.')
+
+    col_esc1, col_esc2, col_esc3 = st.columns([1.5, 1, 1])
+    with col_esc1:
+        escola_sel = st.selectbox(
+            '🏫 Selecione a Instituição de Ensino:',
+            [
+                'Colégio Estadual João de Oliveira Franco - EFM',
+                'Colégio Estadual Professor Elias Abrahão',
+            ],
+            key='sb_escola_rel',
+        )
+    with col_esc2:
+        iniciais_est = st.text_input('Iniciais do(a) Estudante (LGPD):', placeholder='Ex: F.M.', key='txt_iniciais_rel')
+    with col_esc3:
+        turma_rel = st.text_input('Turma / Ano:', value=ano_serie_sel, key='txt_turma_rel')
+
+    prof_nome = st.text_input('Professor(a) Responsável:', value='Laura Vilani Molinari', key='txt_prof_rel')
+
+    # Puxa habilidades e conteúdos já filtrados das planilhas para facilitar a seleção
+    aulas_ref_rel = obter_aulas_disponiveis(dados_csv, componente_sel, ano_serie_sel, trimestre_sel)
+    lista_habs_rel = list(dict.fromkeys([f"{a['habilidade']} - {a['tema']}" for a in aulas_ref_rel if a['tema']]))
+
+    sub_baixo, sub_retido, sub_pai = st.tabs([
+        '📉 1. Parecer de Baixo Desempenho',
+        '📑 2. Parecer de Estudante Retido (Final)',
+        '🧩 3. PAI (Plano de Avaliação Individual)',
+    ])
+
+    # --------------------------------------------------------------------------
+    # SUB-ABA 1: PARECER DESCRITIVO DE BAIXO DESEMPENHO
+    # --------------------------------------------------------------------------
+    with sub_baixo:
+        c_bd1, c_bd2 = st.columns(2)
+        with c_bd1:
+            media_trim = st.text_input('Média Trimestral:', placeholder='Ex: 5,2', key='txt_media_bd')
+            tem_laudo = st.radio('Estudante possui acompanhamento especializado / PEI?', ['Não', 'Sim'], horizontal=True, key='rad_laudo_bd')
+            ja_retido = st.radio('Estudante já foi retido nesta série/ano?', ['Não', 'Sim'], horizontal=True, key='rad_ret_bd')
+            dificuldades_bd = st.multiselect(
+                'Dificuldades Apresentadas pelo(a) Estudante:',
+                [
+                    'Dificuldades de interpretação de diferentes tipologias textuais',
+                    'Dificuldades na leitura verbal',
+                    'Apresenta necessidade de ampliar estratégias de comunicação e argumentação',
+                    f'Dificuldades na aplicação de conceitos básicos de {componente_sel}',
+                    'Dificuldades com vocabulário',
+                    'Dificuldade de concentração nas atividades em sala de aula',
+                    'Necessita de acompanhamento para organização e conclusão das atividades',
+                ],
+                key='ms_dif_bd',
+            )
+        with c_bd2:
+            freq_bd = st.selectbox('Frequência Escolar:', ['Acima de 90%', 'Entre 75% e 89%', 'Abaixo de 75%'], index=1, key='sb_freq_bd')
+            plat_bd = st.selectbox('Utilização dos Recursos Educacionais Digitais / Plataformas:', ['Utiliza regularmente', 'Utiliza parcialmente', 'Utiliza raramente', 'Não utiliza'], index=1, key='sb_plat_bd')
+            ativ_bd = st.selectbox('Realização das Atividades Propostas:', ['Realiza com autonomia', 'Realiza com mediação', 'Realiza parcialmente', 'Não realiza'], index=2, key='sb_ativ_bd')
+            org_bd = st.selectbox('Organização com Materiais e Rotina:', ['Mantém organização adequada', 'Necessita lembretes ocasionais', 'Necessita acompanhamento frequente'], index=1, key='sb_org_bd')
+            part_bd = st.selectbox('Participação nas Aulas:', ['Participa ativamente', 'Participa quando solicitado(a)', 'Participa pouco'], index=1, key='sb_part_bd')
+
+        habs_nao_desenv = st.multiselect(
+            'Habilidades / Conteúdos não consolidados no trimestre (via Planilhas):',
+            options=lista_habs_rel,
+            key='ms_habs_bd',
+        )
+        obs_fatos_bd = st.text_area(
+            'Evidências observadas (faltas, não entrega no Classroom, recuperação paralela, etc.):',
+            placeholder='Ex: Estudante participa oralmente, mas não realizou a avaliação trimestral nem entregou a recuperação paralela.',
+            key='ta_obs_bd',
+        )
+
+        if st.button('🚀 Gerar Parecer de Baixo Desempenho (.DOCX)', type='primary', key='btn_gerar_bd'):
+            prompt_bd = f"""
+Redija os 3 campos descritivos oficiais de um PARECER DESCRITIVO DE BAIXO DESEMPENHO ({trimestre_sel} de 2026) para o componente {componente_sel} ({turma_rel}).
+IMPORTANTE (LGPD): Refira-se sempre como "o(a) estudante" (nunca invente nomes). Seja objetivo, técnico, respeitoso e sem juízos de valor.
+
+DADOS OBSERVADOS:
+- Dificuldades marcadas: {', '.join(dificuldades_bd) if dificuldades_bd else 'Nenhuma específica marcada'}
+- Métricas: Frequência {freq_bd} | Plataformas {plat_bd} | Atividades {ativ_bd} | Organização {org_bd} | Participação {part_bd}
+- Habilidades não consolidadas: {'; '.join(habs_nao_desenv) if habs_nao_desenv else tema_aula}
+- Evidências do professor: {obs_fatos_bd}
+
+Divida a resposta EXATAMENTE nestas 3 etiquetas:
+---BLOCO1---
+(DESENVOLVIMENTO PEDAGÓGICO: Liste em tópicos claros as habilidades fundamentais não desenvolvidas no trimestre e por que ficaram sem validação formal)
+---BLOCO2---
+(REGISTRO DESCRITIVO: Parágrafo técnico analisando assiduidade, desempenho cognitivo, participação e realização das avaliações/recuperações)
+---BLOCO3---
+(REPLANO DE AÇÕES PARA O PRÓXIMO TRIMESTRE: 3 encaminhamentos didático-pedagógicos concretos em tópicos com títulos em negrito para recomposição da aprendizagem)
+"""
+            with st.spinner('Redigindo Parecer Descritivo de Baixo Desempenho...'):
+                txt_bd, err_bd = gerar_conteudo_gemini(prompt_bd, api_key)
+                if not err_bd and txt_bd:
+                    b1 = txt_bd.split('---BLOCO1---')[-1].split('---BLOCO2---')[0].strip() if '---BLOCO1---' in txt_bd else txt_bd
+                    b2 = txt_bd.split('---BLOCO2---')[-1].split('---BLOCO3---')[0].strip() if '---BLOCO2---' in txt_bd else ''
+                    b3 = txt_bd.split('---BLOCO3---')[-1].strip() if '---BLOCO3---' in txt_bd else ''
+
+                    st.markdown('#### 📄 Prévia do Parecer Gerado:')
+                    st.info(f"**Desenvolvimento Pedagógico:**\n{b1}\n\n**Registro Descritivo:**\n{b2}\n\n**Replanejamento:**\n{b3}")
+
+                    doc_bd = Document()
+                    p_cab = doc_bd.add_paragraph()
+                    p_cab.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    if 'João de Oliveira' in escola_sel:
+                        r1 = p_cab.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR\n')
+                    else:
+                        r1 = p_cab.add_run('COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nEnsino Fundamental e Médio – Curitiba/PR\n')
+                    r1.bold = True
+                    r1.font.size = Pt(11)
+                    r2 = p_cab.add_run(f'PARECER DESCRITIVO DE BAIXO DESEMPENHO - {trimestre_sel.upper()} DE 2026')
+                    r2.bold = True
+                    r2.font.size = Pt(12)
+                    r2.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+
+                    doc_bd.add_paragraph(f"ESTUDANTE: {iniciais_est or '____________________________________'}   TURMA: {turma_rel}   MÉDIA: {media_trim or '______'}")
+                    doc_bd.add_paragraph(f"COMPONENTE CURRICULAR: {componente_sel}   |   PROFESSOR(A): {prof_nome}")
+                    doc_bd.add_paragraph(f"Possui PEI/Laudo: ({'X' if tem_laudo=='Sim' else ' '}) Sim  ({'X' if tem_laudo=='Não' else ' '}) Não   |   Já foi retido: ({'X' if ja_retido=='Sim' else ' '}) Sim  ({'X' if ja_retido=='Não' else ' '}) Não")
+
+                    h_bd1 = doc_bd.add_heading('DESENVOLVIMENTO PEDAGÓGICO (Habilidades não consolidadas)', level=2)
+                    p_b1 = doc_bd.add_paragraph(b1)
+                    p_b1.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+                    h_bd2 = doc_bd.add_heading('ENGAJAMENTO E ROTINA ESCOLAR', level=2)
+                    doc_bd.add_paragraph(f"• Frequência escolar: {freq_bd}\n• Recursos Educacionais Digitais: {plat_bd}\n• Realização das atividades: {ativ_bd}\n• Organização e rotina: {org_bd}\n• Participação nas aulas: {part_bd}")
+                    p_b2 = doc_bd.add_paragraph(b2)
+                    p_b2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+                    h_bd3 = doc_bd.add_heading('REPLANO DAS AÇÕES PARA O PRÓXIMO TRIMESTRE', level=2)
+                    p_b3 = doc_bd.add_paragraph(b3)
+                    p_b3.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+                    doc_bd.add_paragraph('\nAssinatura do(a) Professor(a): _______________________________________\nAssinatura do(a) Pedagogo(a): _________________________________________\nCuritiba, _____/_____/2026.')
+
+                    buf_bd = io.BytesIO()
+                    doc_bd.save(buf_bd)
+                    buf_bd.seek(0)
+                    st.download_button(
+                        label='📥 Baixar Parecer de Baixo Desempenho (.DOCX)',
+                        data=buf_bd.getvalue(),
+                        file_name=gerar_nome_arquivo('Parecer_Baixo_Desempenho', turma_rel, trimestre_sel, iniciais_est or 'Estudante', 'docx'),
+                        mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        key='dl_bd_docx',
+                    )
+                      # --------------------------------------------------------------------------
+    # SUB-ABA 2: PARECER DE ESTUDANTE RETIDO (RELATÓRIO FINAL)
+    # --------------------------------------------------------------------------
+    with sub_retido:
+        sit_ret = st.selectbox(
+            'Motivo / Situação Escolar:',
+            ['Rendimento insuficiente (habilidades não consolidadas)', 'Frequência insuficiente (abaixo de 75%)', 'Rendimento e frequência insuficientes'],
+            key='sb_sit_ret',
+        )
+        habs_ret = st.multiselect('Habilidades essenciais não desenvolvidas:', options=lista_habs_rel, key='ms_habs_ret')
+        acoes_ret = st.text_area(
+            'Ações desenvolvidas e encaminhamentos no "Se Liga!" / Recuperação:',
+            value='Aulas expositivas dialogadas, mapas conceituais, leitura orientada de textos curtos e atividades de recuperação paralela no Se Liga!.',
+            key='ta_acoes_ret',
+        )
+        evid_ret = st.text_area(
+            'Evidências objetivas da não recuperação (frequência irregular, não entrega, etc.):',
+            placeholder='Descreva de forma objetiva sem juízos de valor.',
+            key='ta_evid_ret',
+        )
+
+        if st.button('🚀 Gerar Parecer de Estudante Retido (.DOCX)', type='primary', key='btn_gerar_ret'):
+            prompt_ret = f"""
+Redija um PARECER DESCRITIVO FINAL DE ESTUDANTE RETIDO ({componente_sel} - {turma_rel}) seguindo rigorosamente as normas da Seed-PR (objetividade, sigilo, sem juízos de valor ou hipóteses diagnósticas).
+Use sempre "o(a) estudante".
+
+DADOS:
+- Situação: {sit_ret}
+- Habilidades não desenvolvidas: {'; '.join(habs_ret) if habs_ret else tema_aula}
+- Ações e Se Liga!: {acoes_ret}
+- Evidências: {evid_ret}
+
+Divida a resposta em 4 blocos exatos:
+---R1---
+(Tópicos com as habilidades não desenvolvidas pelo estudante)
+---R2---
+(Tópicos com os conteúdos essenciais para a série seguinte dos quais o estudante não se apropriou)
+---R3---
+(Tópicos com as ações pedagógicas desenvolvidas para oportunizar a aprendizagem)
+---R4---
+(Tópicos detalhando os encaminhamentos propostos no "Se Liga!" e os fatores objetivos que impediram a recuperação das notas)
+"""
+            with st.spinner('Gerando Parecer Final de Estudante Retido...'):
+                txt_ret, err_ret = gerar_conteudo_gemini(prompt_ret, api_key)
+                if not err_ret and txt_ret:
+                    r1_t = txt_ret.split('---R1---')[-1].split('---R2---')[0].strip() if '---R1---' in txt_ret else txt_ret
+                    r2_t = txt_ret.split('---R2---')[-1].split('---R3---')[0].strip() if '---R2---' in txt_ret else ''
+                    r3_t = txt_ret.split('---R3---')[-1].split('---R4---')[0].strip() if '---R3---' in txt_ret else ''
+                    r4_t = txt_ret.split('---R4---')[-1].strip() if '---R4---' in txt_ret else ''
+
+                    st.info(f"**Habilidades não desenvolvidas:**\n{r1_t}\n\n**Conteúdos essenciais:**\n{r2_t}\n\n**Ações desenvolvidas:**\n{r3_t}\n\n**Se Liga! e encaminhamentos:**\n{r4_t}")
+
+                    doc_ret = Document()
+                    p_cab_r = doc_ret.add_paragraph()
+                    p_cab_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    if 'João de Oliveira' in escola_sel:
+                        rc1 = p_cab_r.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR\n')
+                    else:
+                        rc1 = p_cab_r.add_run('COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nEnsino Fundamental e Médio – Curitiba/PR\n')
+                    rc1.bold = True
+                    rc2 = p_cab_r.add_run('PARECER DESCRITIVO DO PROFESSOR – ESTUDANTES RETIDOS (2026)')
+                    rc2.bold = True
+                    rc2.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+
+                    doc_ret.add_paragraph(f"Professor(a): {prof_nome}   |   Turma/Componente: {turma_rel} - {componente_sel}\nEstudante: {iniciais_est or '_______________________________________'}")
+
+                    tbl_r = doc_ret.add_table(rows=4, cols=2)
+                    tbl_r.style = 'Table Grid'
+                    perguntas_r = [
+                        ('Quais foram as habilidades não desenvolvidas pelo estudante?', r1_t),
+                        ('De quais conteúdos essenciais para a série seguinte o estudante não se apropriou?', r2_t),
+                        ('Quais foram as ações desenvolvidas para oportunizar a aprendizagem do estudante?', r3_t),
+                        ('Quais os encaminhamentos propostos no "Se Liga!" e a que se deve a não recuperação?', r4_t),
+                    ]
+                    for idx, (perg, resp) in enumerate(perguntas_r):
+                        tbl_r.cell(idx, 0).text = perg
+                        tbl_r.cell(idx, 1).text = resp
+
+                    doc_ret.add_paragraph('\nAssinatura do(a) Professor(a): _______________________________________\nAssinatura Equipe Pedagógica: _____________________________________\nCuritiba, _____/_____/2026.')
+                    buf_ret = io.BytesIO()
+                    doc_ret.save(buf_ret)
+                    buf_ret.seek(0)
+                    st.download_button(
+                        label='📥 Baixar Parecer de Estudante Retido (.DOCX)',
+                        data=buf_ret.getvalue(),
+                        file_name=gerar_nome_arquivo('Parecer_Retido', turma_rel, componente_sel, iniciais_est or 'Estudante', 'docx'),
+                        mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        key='dl_ret_docx',
+                    )
+
+    # --------------------------------------------------------------------------
+    # SUB-ABA 3: PAI (PLANO DE AVALIAÇÃO INDIVIDUAL - COMPONENTE CURRICULAR)
+    # --------------------------------------------------------------------------
+    with sub_pai:
+        st.markdown('Gera o quadro oficial do **PAI (Plano de Avaliação Individual - Parte do Professor do Componente Curricular)** alinhado ao PEI da escola.')
+        c_pai1, c_pai2 = st.columns(2)
+        with c_pai1:
+            comunicacao_pai = st.selectbox('Comunicação Preferencial / Perfil:', ['Visual e Estruturada', 'Verbal com Apoio Visual', 'Comunicação Aumentativa e Alternativa (CAA)'], key='sb_com_pai')
+            adequacao_obj_pai = st.selectbox('Adequação do Objetivo:', ['Não precisa adequação (mantém objetivos da turma com suporte)', 'Adequação parcial com fragmentação de etapas', 'Priorização de habilidades essenciais'], key='sb_adeq_pai')
+        with c_pai2:
+            estrategias_pai = st.multiselect(
+                'Adequações Metodológicas e Recursos:',
+                ['Gamificação / jogos pedagógicos', 'Aprendizagem baseada em problemas / estudo de caso', 'Materiais visuais e concretos', 'Fragmentação das etapas e instruções claras', 'Tempo estendido e espaço tranquilo', 'Produção com apoio de roteiro / registros digitais'],
+                default=['Gamificação / jogos pedagógicos', 'Materiais visuais e concretos', 'Produção com apoio de roteiro / registros digitais'],
+                key='ms_est_pai',
+            )
+            instrumentos_pai = st.multiselect(
+                'Instrumentos de Avaliação:',
+                ['Observação descritiva durante a aula', 'Produção com apoio de roteiro/recursos', 'Registros digitais / portfólio', 'Provas/trabalhos adaptados (linguagem simplificada e questões fragmentadas)'],
+                default=['Observação descritiva durante a aula', 'Produção com apoio de roteiro/recursos', 'Registros digitais / portfólio'],
+                key='ms_inst_pai',
+            )
+
+        conteudos_pai = st.multiselect('Conteúdos e Objetivos do Período (via Planilhas):', options=lista_habs_rel, key='ms_cont_pai')
+
+        if st.button('🚀 Gerar Quadro PAI Oficial (.DOCX)', type='primary', key='btn_gerar_pai'):
+            prompt_pai = f"""
+Preencha os campos do PLANO DE AVALIAÇÃO INDIVIDUAL (PAI) para o componente {componente_sel} ({turma_rel}).
+Use sempre "o(a) estudante".
+
+DADOS:
+- Conteúdos selecionados: {'; '.join(conteudos_pai) if conteudos_pai else tema_aula}
+- Perfil: {comunicacao_pai} | Adequação: {adequacao_obj_pai}
+- Estratégias: {', '.join(estrategias_pai)}
+- Instrumentos: {', '.join(instrumentos_pai)}
+
+Divida em 4 blocos exatos:
+---P1---
+(OBJETIVOS DE APRENDIZAGEM: 4 a 5 objetivos claros do componente curricular para o período)
+---P2---
+(META / OBJETIVO ESPECÍFICO PARA O ESTUDANTE: meta objetiva de autonomia e aprendizagem)
+---P3---
+(CONTEÚDO E ENCAMINHAMENTOS METODOLÓGICOS: resumo dos conteúdos articulados com as estratégias escolhidas)
+---P4---
+(RESULTADO ALCANÇADO / EXPECTATIVA DE PROGRESSÃO: indicadores observáveis de avanço cognitivo, autonomia e interação)
+"""
+            with st.spinner('Gerando Plano de Avaliação Individual (PAI)...'):
+                txt_pai, err_pai = gerar_conteudo_gemini(prompt_pai, api_key)
+                if not err_pai and txt_pai:
+                    p1_t = txt_pai.split('---P1---')[-1].split('---P2---')[0].strip() if '---P1---' in txt_pai else txt_pai
+                    p2_t = txt_pai.split('---P2---')[-1].split('---P3---')[0].strip() if '---P2---' in txt_pai else ''
+                    p3_t = txt_pai.split('---P3---')[-1].split('---P4---')[0].strip() if '---P3---' in txt_pai else ''
+                    p4_t = txt_pai.split('---P4---')[-1].strip() if '---P4---' in txt_pai else ''
+
+                    st.info(f"**Objetivos:**\n{p1_t}\n\n**Meta Específica:**\n{p2_t}\n\n**Conteúdos e Estratégias:**\n{p3_t}\n\n**Indicadores de Resultado:**\n{p4_t}")
+
+                    doc_pai = Document()
+                    p_cab_p = doc_pai.add_paragraph()
+                    p_cab_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    if 'João de Oliveira' in escola_sel:
+                        rc_p = p_cab_p.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR\nPLANO DE AVALIAÇÃO INDIVIDUAL - PAI')
+                    if 'João de Oliveira' in escola_sel:
+                        rc_p = p_cab_p.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR\nPLANO DE AVALIAÇÃO INDIVIDUAL - PAI')
+                    else:
+                        rc_p = p_cab_p.add_run('COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nEnsino Fundamental e Médio – Curitiba/PR\nPLANO DE AVALIAÇÃO INDIVIDUAL - PAI')
+                    rc_p.bold = True
+                    rc_p.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+
+                    doc_pai.add_paragraph(f"Professor(a): {prof_nome}   |   Componente: {componente_sel}   |   Turma: {turma_rel}\nEstudante: {iniciais_est or '_______________________________________'}")
+
+                    tbl_p = doc_pai.add_table(rows=5, cols=2)
+                    tbl_p.style = 'Table Grid'
+                    linhas_pai = [
+                        ('OBJETIVOS DE APRENDIZAGEM', p1_t),
+                        ('ADEQUAÇÃO DO OBJETIVO / META ESPECÍFICA', f"{adequacao_obj_pai}\n\nMeta: {p2_t}"),
+                        ('CONTEÚDO', p3_t),
+                        ('ENCAMINHAMENTOS METODOLÓGICOS E RECURSOS', f"Estratégias: {', '.join(estrategias_pai)}"),
+                        ('PROCESSO AVALIATIVO E RESULTADO ESPERADO', f"Instrumentos: {', '.join(instrumentos_pai)}\n\nIndicadores:\n{p4_t}"),
+                    ]
+                    for idx, (col_e, col_d) in enumerate(linhas_pai):
+                        tbl_p.cell(idx, 0).text = col_e
+                        tbl_p.cell(idx, 1).text = col_d
+
+                    doc_pai.add_paragraph('\nAssinatura do(a) Professor(a): _______________________________________\nAssinatura Educação Especial / Pedagogo(a): __________________________\nCuritiba, _____/_____/2026.')
+                    buf_pai = io.BytesIO()
+                    doc_pai.save(buf_pai)
+                    buf_pai.seek(0)
+                    st.download_button(
+                        label='📥 Baixar PAI Oficial (.DOCX)',
+                        data=buf_pai.getvalue(),
+                        file_name=gerar_nome_arquivo('PAI', turma_rel, componente_sel, iniciais_est or 'Estudante', 'docx'),
+                        mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        key='dl_pai_docx',
+                    )
