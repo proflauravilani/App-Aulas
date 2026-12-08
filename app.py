@@ -89,7 +89,7 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
         df_temp = df_plan.copy()
         df_temp.columns = [str(c).strip().lower() for c in df_temp.columns]
 
-        if 'disciplina' in df_temp.columns:
+                if 'disciplina' in df_temp.columns:
             df_temp = df_temp[df_temp['disciplina'].astype(str).str.strip().str.lower() == comp_limpo]
         if 'ano_serie' in df_temp.columns:
             df_temp = df_temp[df_temp['ano_serie'].astype(str).str.strip().str.lower() == serie_limpa]
@@ -101,7 +101,6 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
             conteudo = str(row.get('conteudo', row.get('conteúdo', ''))).strip()
             objetivo = str(row.get('objetivo', '')).strip()
 
-            # Cruza automaticamente com CREP-PR para encontrar o código da habilidade
             hab_vinculada = 'Alinhada ao Planejamento Seed-PR'
             palavras = [p.lower() for p in re.findall(r'\w+', f'{conteudo} {objetivo}') if len(p) > 4]
 
@@ -117,19 +116,12 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
                 ]
                 if achados:
                     hab_vinculada = ' | '.join(achados[:2])
-        elif not df_crep_em.empty:
+            elif not df_crep_em.empty:
                 f_crep = df_crep_em[
                     (df_crep_em['Componente'].astype(str).str.lower() == comp_crep) &
                     (df_crep_em['Ano_Serie'].astype(str).str.lower() == serie_limpa)
                 ]
                 achados = [
-                f"{r['Codigo_Habilidade']} ({r['Objeto_Conhecimento']})"
-            for _, r in f_crep.iterrows()
-            if any(p in str(r['Objeto_Conhecimento']).lower() for p in palavras)
-        ]
-        if achados:
-            hab_vinculada = ' | '.join(achados[:2])
-
                     f"{r['Codigo_Habilidade']} ({r['Objeto_Conhecimento']})"
                     for _, r in f_crep.iterrows()
                     if any(p in str(r['Objeto_Conhecimento']).lower() for p in palavras)
