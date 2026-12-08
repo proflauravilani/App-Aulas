@@ -858,7 +858,7 @@ with aba2:
         key='ms_aulas_ministradas_av',
     )
   
-  col_av1, col_av2 = st.columns(2)
+    col_av1, col_av2 = st.columns(2)
     with col_av1:
         st.markdown('### 📄 Configuração da Avaliação Regular')
         tipo_av = st.selectbox(
