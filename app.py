@@ -89,7 +89,7 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
         df_temp = df_plan.copy()
         df_temp.columns = [str(c).strip().lower() for c in df_temp.columns]
 
-                if 'disciplina' in df_temp.columns:
+        if 'disciplina' in df_temp.columns:
             df_temp = df_temp[df_temp['disciplina'].astype(str).str.strip().str.lower() == comp_limpo]
         if 'ano_serie' in df_temp.columns:
             df_temp = df_temp[df_temp['ano_serie'].astype(str).str.strip().str.lower() == serie_limpa]
