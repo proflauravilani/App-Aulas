@@ -81,7 +81,8 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
     trim_limpo = trimestre.strip().lower()
 
     # Localiza os dataframes pelo nome do arquivo (com ou sem .csv)
-    df_plan = next((df for name, df in dfs.items() if 'planejamento' in name.lower()), pd.DataFrame())
+    planilhas_plan = [df for name, df in dfs.items() if 'planejamento' in name.lower()]
+    df_plan = pd.concat(planilhas_plan, ignore_index=True) if planilhas_plan else pd.DataFrame()
     df_crep_ef = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'finais' in name.lower()), pd.DataFrame())
     df_crep_em = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'humanas' in name.lower()), pd.DataFrame())
 
@@ -564,7 +565,7 @@ if st.sidebar.button('🔍 Testar Conexão da API Key', use_container_width=True
 
 st.sidebar.markdown('---')
 st.sidebar.header('📌 Parâmetros da Aula')
-componente_sel = st.sidebar.selectbox('Componente Curricular', ['História', 'Análise de Textos Filosóficos', 'Filosofia', 'Sociologia', 'Projeto de Vida'], key='sb_componente')
+componente_sel = st.sidebar.selectbox('Componente Curricular', ['História', 'Projeto de Vida', 'Filosofia', 'Sociologia', 'Análise de Textos Filosóficos'], key='sb_componente')
 ano_serie_sel = st.sidebar.selectbox('Ano / Série', ['7º Ano (EF)', '8º Ano (EF)', '9º Ano (EF)', '1ª Série (EM)', '2ª Série (EM)', '3ª Série (EM)'], key='sb_ano_serie')
 trimestre_sel = st.sidebar.selectbox('Trimestre', ['1º Trimestre', '2º Trimestre', '3º Trimestre'], key='sb_trimestre')
 
