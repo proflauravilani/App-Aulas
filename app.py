@@ -1519,9 +1519,38 @@ Divida a resposta EXATAMENTE nestas 3 etiquetas:
             )
 
         if st.button('🚀 Gerar Parecer Oficial (Google Docs)', type='primary', key='btn_gerar_ret'):
-            prompt_ret = f"""
+            eh_jof = 'João de Oliveira' in escola_sel
+
+            if eh_jof:
+                prompt_ret = f"""
+Redija o conteúdo de um RELATÓRIO FINAL – PARECER DESCRITIVO DO PROFESSOR – ESTUDANTES RETIDOS (Colégio Estadual João de Oliveira Franco - Seed-PR) para {componente_sel} ({turma_rel}).
+
+REGRAS OBRIGATÓRIAS DE ESTILO (SIGA RIGOROSAMENTE):
+- Escreva TODAS as 4 respostas EXCLUSIVAMENTE em lista de tópicos curtos, diretos e objetivos iniciados com "• " (um tópico por linha, 4 a 5 tópicos por bloco).
+- NÃO escreva parágrafos corridos nem introduções como "Com base nas evidências..." ou "Em relação aos avanços...".
+- NÃO use asteriscos (**), negrito Markdown, LaTeX nem o símbolo $.
+- Use linguagem pedagógica formal e objetiva (sempre "o(a) estudante", sem inventar nomes).
+
+DADOS DO CASO:
+- Situação escolar: {sit_ret}
+- Habilidades / temas não consolidados: {'; '.join(habs_ret) if habs_ret else tema_aula}
+- Estratégias e ações desenvolvidas: {acoes_ret}
+- Evidências observadas e motivos da não recuperação: {evid_ret}
+
+Divida a resposta EXATAMENTE nestas 4 etiquetas:
+---R1---
+(4 a 5 tópicos com "• " respondendo: Quais foram as habilidades não desenvolvidas pelo estudante?)
+---R2---
+(4 a 5 tópicos com "• " respondendo: De quais conteúdos essenciais para a série seguinte o estudante não se apropriou?)
+---R3---
+(4 a 5 tópicos com "• " respondendo: Quais foram as ações desenvolvidas para oportunizar a aprendizagem do estudante?)
+---R4---
+(4 a 6 tópicos com "• " respondendo: Quais os encaminhamentos propostos no "Se Liga" para proporcionar que o estudante recuperasse conteúdos e notas e a que se deve a não recuperação de notas pelo estudante?)
+"""
+            else:
+                prompt_ret = f"""
 Redija os textos pedagógicos oficiais de um PARECER DESCRITIVO DE APRENDIZAGEM ({componente_sel} - {turma_rel}) seguindo rigorosamente as normas da Seed-PR (objetividade, sigilo, sem juízos de valor ou hipóteses diagnósticas).
-Use sempre "o(a) estudante".
+Use sempre "o(a) estudante". NÃO use Markdown (**) nem o símbolo $.
 
 DADOS:
 - Situação escolar: {sit_ret}
@@ -1546,17 +1575,26 @@ Divida a resposta em 5 blocos exatos:
                 if err_ret:
                     st.error(err_ret)
                 elif txt_ret:
-                    r1_t = txt_ret.split('---R1---')[-1].split('---R2---')[0].strip() if '---R1---' in txt_ret else txt_ret
-                    r2_t = txt_ret.split('---R2---')[-1].split('---R3---')[0].strip() if '---R2---' in txt_ret else ''
-                    r3_t = txt_ret.split('---R3---')[-1].split('---R4---')[0].strip() if '---R3---' in txt_ret else ''
-                    r4_t = txt_ret.split('---R4---')[-1].split('---R5---')[0].strip() if '---R4---' in txt_ret else ''
-                    r5_t = txt_ret.split('---R5---')[-1].strip() if '---R5---' in txt_ret else ''
+                    def limpar_bloco(texto):
+                        t = texto.replace('**', '').replace('$', '').strip()
+                        return t
+
+                    r1_t = limpar_bloco(txt_ret.split('---R1---')[-1].split('---R2---')[0]) if '---R1---' in txt_ret else limpar_bloco(txt_ret)
+                    r2_t = limpar_bloco(txt_ret.split('---R2---')[-1].split('---R3---')[0]) if '---R2---' in txt_ret else ''
+                    r3_t = limpar_bloco(txt_ret.split('---R3---')[-1].split('---R4---')[0]) if '---R3---' in txt_ret else ''
+                    if '---R5---' in txt_ret:
+                        r4_t = limpar_bloco(txt_ret.split('---R4---')[-1].split('---R5---')[0])
+                        r5_t = limpar_bloco(txt_ret.split('---R5---')[-1])
+                    else:
+                        r4_t = limpar_bloco(txt_ret.split('---R4---')[-1]) if '---R4---' in txt_ret else ''
+                        r5_t = ''
 
                     st.session_state['parecer_ret_pronto'] = {
                         'escola_sel': escola_sel,
                         'iniciais_est': iniciais_est,
                         'turma_rel': turma_rel,
                         'prof_nome': prof_nome,
+                        'pedagogo_nome': pedagogo_nome,
                         'componente_sel': componente_sel,
                         'tema_aula': tema_aula,
                         'sit_ret': sit_ret,
@@ -1577,50 +1615,121 @@ Divida a resposta em 5 blocos exatos:
 
         if 'parecer_ret_pronto' in st.session_state:
             d_ret = st.session_state['parecer_ret_pronto']
-            st.info(f"**Habilidades não consolidadas:**\n{d_ret['r1_t']}\n\n**Intervenções / Se Liga!:**\n{d_ret['r3_t']}\n\n**Dificuldades persistentes:**\n{d_ret['r4_t']}\n\n**Sugestões para o próximo ano:**\n{d_ret['r5_t']}")
+            st.markdown('#### 📄 Prévia do Parecer Gerado:')
+            st.info(
+                f"**1. Habilidades não desenvolvidas:**\n{d_ret['r1_t']}\n\n"
+                f"**2. Conteúdos essenciais não apropriados:**\n{d_ret['r2_t']}\n\n"
+                f"**3. Ações desenvolvidas:**\n{d_ret['r3_t']}\n\n"
+                f"**4. Encaminhamentos no Se Liga e motivos da não recuperação:**\n{d_ret['r4_t']}"
+            )
 
             doc_ret = preparar_doc_padrao_gdocs()
             p_cab_r = doc_ret.add_paragraph()
             p_cab_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
             if 'João de Oliveira' in d_ret['escola_sel']:
-                cab_r_txt = 'COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – TEL: 3246-6922 – Curitiba/PR'
-                tit_r_txt = 'RELATÓRIO FINAL – PARECER DESCRITIVO DO PROFESSOR – ESTUDANTES RETIDOS'
+                cab_r_txt = (
+                    'COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\n'
+                    'Rua MANOEL DA NÓBREGA, 1489 - FANNY -\n'
+                    'TEL:3246-6922 CEP:81030-330 - Curitiba/PR'
+                )
+                tit_r_txt = 'RELATÓRIO FINAL  ANO 2026'
+
                 rc1 = p_cab_r.add_run(cab_r_txt + '\n')
                 rc1.bold = True
-                rc2 = p_cab_r.add_run(tit_r_txt)
+                rc1.font.size = Pt(10.5)
+                rc2 = p_cab_r.add_run('\n' + tit_r_txt)
                 rc2.bold = True
+                rc2.font.size = Pt(11.5)
 
-                id_jof = f"Professor(a): {d_ret['prof_nome']}   |   Turma/Componente: {d_ret['turma_rel']} - {d_ret['componente_sel']}\nNome do Aluno(a): {d_ret['iniciais_est'] or '_______________________________________'}"
-                doc_ret.add_paragraph(id_jof)
+                # Tabela 1: IDENTIFICAÇÃO (idêntica ao modelo JOF)
+                linhas_id_jof = [
+                    ['IDENTIFICAÇÃO', ''],
+                    ['Professor(a):', d_ret['prof_nome']],
+                    ['Pedagogo(a):', d_ret.get('pedagogo_nome', '')],
+                    ['Turma/Componente Curricular:', f"{d_ret['turma_rel']} / {d_ret['componente_sel']}"],
+                    ['Nome do Aluno(a):', d_ret['iniciais_est'] or ''],
+                ]
+                tbl_id_jof = doc_ret.add_table(rows=len(linhas_id_jof), cols=2)
+                tbl_id_jof.style = 'Table Grid'
+                hdr_id = tbl_id_jof.cell(0, 0).merge(tbl_id_jof.cell(0, 1))
+                hdr_id.text = 'IDENTIFICAÇÃO'
+                hdr_id.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                hdr_id.paragraphs[0].runs[0].bold = True
+                set_cell_background(hdr_id, 'D9D9D9')
+                for r_i in range(1, len(linhas_id_jof)):
+                    c0 = tbl_id_jof.cell(r_i, 0)
+                    c1 = tbl_id_jof.cell(r_i, 1)
+                    c0.text = linhas_id_jof[r_i][0]
+                    c0.paragraphs[0].runs[0].bold = True
+                    c1.text = linhas_id_jof[r_i][1]
+                    set_cell_margins(c0, top=80, bottom=80, left=120, right=120)
+                    set_cell_margins(c1, top=80, bottom=80, left=120, right=120)
+                ajustar_larguras_tabela(tbl_id_jof, [2.2, 4.7])
 
-                perguntas_r = [
+                doc_ret.add_paragraph().paragraph_format.space_after = Pt(4)
+
+                # Tabela 2: PARECER DESCRITIVO DO PROFESSOR - ESTUDANTES RETIDOS (perguntas literais do JOF)
+                perguntas_jof = [
                     ('Quais foram as habilidades não desenvolvidas pelo estudante?', d_ret['r1_t']),
                     ('De quais conteúdos essenciais para a série seguinte o estudante não se apropriou?', d_ret['r2_t']),
                     ('Quais foram as ações desenvolvidas para oportunizar a aprendizagem do estudante?', d_ret['r3_t']),
-                    ('Quais os encaminhamentos propostos no "Se Liga!" e a que se deve a não recuperação?', d_ret['r4_t']),
+                    ('Quais os encaminhamentos propostos no "Se Liga" para proporcionar que o estudante recuperasse conteúdos e notas? A que se deve a não recuperação de notas pelo estudante (faltou ao processo, não se apropriou de conteúdos essenciais)?', d_ret['r4_t']),
                 ]
-                tbl_r = doc_ret.add_table(rows=4, cols=2)
+                tbl_r = doc_ret.add_table(rows=len(perguntas_jof) + 1, cols=2)
                 tbl_r.style = 'Table Grid'
-                for idx, (perg, resp) in enumerate(perguntas_r):
-                    tbl_r.cell(idx, 0).text = perg
-                    tbl_r.cell(idx, 1).text = resp
-                ajustar_larguras_tabela(tbl_r, [2.4, 4.3])
+                hdr_par = tbl_r.cell(0, 0).merge(tbl_r.cell(0, 1))
+                hdr_par.text = 'PARECER DESCRITIVO DO PROFESSOR - ESTUDANTES RETIDOS'
+                hdr_par.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                hdr_par.paragraphs[0].runs[0].bold = True
+                set_cell_background(hdr_par, 'D9D9D9')
 
-                ass_jof = 'Assinatura do(a) Professor(a): _______________________________________\nAssinatura Equipe Pedagógica: _____________________________________\nCuritiba, _____/_____/2026.'
-                doc_ret.add_paragraph('\n' + ass_jof)
+                for idx, (perg, resp) in enumerate(perguntas_jof, start=1):
+                    c0 = tbl_r.cell(idx, 0)
+                    c1 = tbl_r.cell(idx, 1)
+                    c0.text = perg
+                    c0.paragraphs[0].runs[0].bold = True
+                    c1.text = resp
+                    set_cell_margins(c0, top=100, bottom=100, left=120, right=120)
+                    set_cell_margins(c1, top=100, bottom=100, left=120, right=120)
+                ajustar_larguras_tabela(tbl_r, [2.2, 4.7])
 
-                payload_ret_gdocs = {
-                    'acao': 'criar_google_docs',
-                    'titulo_arquivo': gerar_nome_arquivo('Parecer_JOF', d_ret['turma_rel'], d_ret['componente_sel'], d_ret['iniciais_est'] or 'Estudante', 'gdoc').replace('.gdoc', ''),
-                    'cabecalho_escola': cab_r_txt,
-                    'titulo_documento': tit_r_txt,
-                    'blocos': [
-                        {'tipo': 'paragrafo', 'texto': id_jof},
-                        {'tipo': 'tabela', 'cabecalho_destaque': False, 'linhas': [[p, r] for p, r in perguntas_r]},
-                        {'tipo': 'paragrafo', 'texto': f"\n{ass_jof}"},
-                    ],
-                }
+                ass_jof = '\nAssinatura do Professor(a): ___________________________________________\n\nAssinatura equipe pedagógica: ________________________________________'
+                doc_ret.add_paragraph(ass_jof)
+
+                nome_gdoc_jof = gerar_nome_arquivo('Relatorio_Se_Liga_JOF', d_ret['turma_rel'], d_ret['componente_sel'], d_ret['iniciais_est'] or 'Estudante', 'gdoc').replace('.gdoc', '')
+                template_jof_id = st.secrets.get('TEMPLATE_JOF_ID', '').strip()
+
+                if template_jof_id:
+                    payload_ret_gdocs = {
+                        'acao': 'criar_de_template',
+                        'template_id': template_jof_id,
+                        'titulo_arquivo': nome_gdoc_jof,
+                        'campos': {
+                            'ANO': '2026',
+                            'PROFESSOR': d_ret['prof_nome'],
+                            'PEDAGOGO': d_ret.get('pedagogo_nome', ''),
+                            'TURMA_COMPONENTE': f"{d_ret['turma_rel']} / {d_ret['componente_sel']}",
+                            'ALUNO': d_ret['iniciais_est'] or '',
+                            'R1': d_ret['r1_t'],
+                            'R2': d_ret['r2_t'],
+                            'R3': d_ret['r3_t'],
+                            'R4': d_ret['r4_t'],
+                        },
+                    }
+                else:
+                    linhas_par_gdocs = [['PARECER DESCRITIVO DO PROFESSOR - ESTUDANTES RETIDOS', '']] + [[p, r] for p, r in perguntas_jof]
+                    payload_ret_gdocs = {
+                        'acao': 'criar_google_docs',
+                        'titulo_arquivo': nome_gdoc_jof,
+                        'cabecalho_escola': cab_r_txt,
+                        'titulo_documento': tit_r_txt,
+                        'blocos': [
+                            {'tipo': 'tabela', 'faixa_titulo': True, 'primeira_coluna_negrito': True, 'larguras': [165, 325], 'linhas': linhas_id_jof},
+                            {'tipo': 'tabela', 'faixa_titulo': True, 'primeira_coluna_negrito': True, 'larguras': [165, 325], 'linhas': linhas_par_gdocs},
+                            {'tipo': 'paragrafo', 'texto': ass_jof},
+                        ],
+                    }
             else:
                 cab_r_txt = 'COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nENSINO FUNDAMENTAL E MÉDIO'
                 tit_r_txt = 'PARECER DESCRITIVO DE APRENDIZAGEM E ENCAMINHAMENTOS PEDAGÓGICOS - 2026'
