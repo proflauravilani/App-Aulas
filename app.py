@@ -1708,8 +1708,7 @@ Divida a resposta em 5 blocos exatos:
                         'campos': {
                             'ANO': '2026',
                             'PROFESSOR': d_ret['prof_nome'],
-                            pedagogo_nome = st.text_input('Pedagogo(a) (para cabeçalho JOF):', placeholder='Ex: Maria Silva', key='txt_pedagogo_rel')
-                            'PEDAGOGO': d_ret.get('pedagogo_nome', ''),
+                            'pedagogo_nome = st.text_input('Pedagogo(a) (para cabeçalho JOF):', placeholder='Ex: Maria Silva', key='txt_pedagogo_rel')
                             'TURMA_COMPONENTE': f"{d_ret['turma_rel']} / {d_ret['componente_sel']}",
                             'ALUNO': d_ret['iniciais_est'] or '',
                             'R1': d_ret['r1_t'],
