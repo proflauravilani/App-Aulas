@@ -1594,7 +1594,7 @@ Divida a resposta em 5 blocos exatos:
                         'iniciais_est': iniciais_est,
                         'turma_rel': turma_rel,
                         'prof_nome': prof_nome,
-                        'pedagogo_nome': pedagogo_nome,
+                        'pedagogo_nome': st.session_state.get('txt_pedagogo_rel', ''),                        
                         'componente_sel': componente_sel,
                         'tema_aula': tema_aula,
                         'sit_ret': sit_ret,
@@ -1708,6 +1708,7 @@ Divida a resposta em 5 blocos exatos:
                         'campos': {
                             'ANO': '2026',
                             'PROFESSOR': d_ret['prof_nome'],
+                            pedagogo_nome = st.text_input('Pedagogo(a) (para cabeçalho JOF):', placeholder='Ex: Maria Silva', key='txt_pedagogo_rel')
                             'PEDAGOGO': d_ret.get('pedagogo_nome', ''),
                             'TURMA_COMPONENTE': f"{d_ret['turma_rel']} / {d_ret['componente_sel']}",
                             'ALUNO': d_ret['iniciais_est'] or '',
