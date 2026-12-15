@@ -81,7 +81,19 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
     trim_limpo = trimestre.strip().lower()
 
     # Localiza os dataframes pelo nome do arquivo (com ou sem .csv)
-    planilhas_plan = [df for name, df in dfs.items() if 'planejamento' in name.lower()]
+    planilhas_plan = []
+    for name, df in dfs.items():
+        if 'planejamento' in name.lower():
+            df_norm = df.copy()
+            df_norm.columns = [
+                ''.join(
+                    c for c in unicodedata.normalize('NFD', str(col).strip().lower())
+                    if unicodedata.category(c) != 'Mn'
+                )
+                for col in df_norm.columns
+            ]
+            df_norm = df_norm.loc[:, ~df_norm.columns.duplicated()]
+            planilhas_plan.append(df_norm)
     df_plan = pd.concat(planilhas_plan, ignore_index=True) if planilhas_plan else pd.DataFrame()
     df_crep_ef = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'finais' in name.lower()), pd.DataFrame())
     df_crep_em = next((df for name, df in dfs.items() if 'crep' in name.lower() and 'humanas' in name.lower()), pd.DataFrame())
