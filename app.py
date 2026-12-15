@@ -213,7 +213,44 @@ def carregar_aulas_sheets():
     except Exception:
         pass
     return []
+def enviar_relatorio_google_docs(payload):
+    """Envia o relatório estruturado para o Web App do Google Apps Script e retorna a URL do Docs."""
+    url_docs = st.secrets.get('DOCS_WEBAPP_URL', '').strip()
+    if not url_docs:
+        return False, 'Adicione DOCS_WEBAPP_URL nos Secrets do Streamlit para criar direto no Google Docs.'
+    try:
+        r = requests.post(url_docs, json=payload, timeout=25, allow_redirects=True)
+        if r.status_code == 200:
+            resp = r.json()
+            if resp.get('status') == 'ok' and resp.get('url'):
+                return True, resp['url']
+            return False, resp.get('mensagem', 'Erro desconhecido no Apps Script.')
+        return False, f'Erro HTTP {r.status_code}'
+    except Exception as e:
+        return False, str(e)
 
+
+def preparar_doc_padrao_gdocs():
+    """Inicializa um Document com fonte Arial e margens compatíveis com Google Docs."""
+    doc = Document()
+    estilo_normal = doc.styles['Normal']
+    estilo_normal.font.name = 'Arial'
+    estilo_normal.font.size = Pt(10.5)
+    for section in doc.sections:
+        section.top_margin = Inches(0.79)
+        section.bottom_margin = Inches(0.79)
+        section.left_margin = Inches(0.79)
+        section.right_margin = Inches(0.79)
+    return doc
+
+
+def ajustar_larguras_tabela(tabela, larguras_polegadas):
+    """Fixa larguras explícitas das colunas para evitar distorção ao importar no Google Docs."""
+    tabela.autofit = False
+    for row in tabela.rows:
+        for idx, largura in enumerate(larguras_polegadas):
+            if idx < len(row.cells):
+                row.cells[idx].width = Inches(largura)
 
 # ==============================================================================
 # 2. FUNÇÕES DE ESTILIZAÇÃO E GERADOR DE DOCX PROFISSIONAL COM MÍDIAS & PAEE
@@ -1226,11 +1263,12 @@ with aba5:
                     key=f'dl_bib_{i}',
                 )
               # ==============================================================================
+# ==============================================================================
 # 8. ABA 6: RELATÓRIOS & PARECERES OFICIAIS (ELIAS ABRAHÃO & JOF) - LGPD SAFE
 # ==============================================================================
 with aba6:
     st.subheader('📋 Gerador de Pareceres Descritivos, Retidos e PAI (Seed-PR)')
-    st.warning('🔒 **Aviso LGPD:** Insira **apenas as iniciais** do(a) estudante (ex: `F.S.` ou `K.M.`) e **nunca** inclua data de nascimento ou diagnósticos clínicos neste formulário. O espaço para o nome completo sai pronto no arquivo Word para preenchimento local antes da impressão.')
+    st.warning('🔒 **Aviso LGPD:** Insira **apenas as iniciais** do(a) estudante (ex: `F.S.` ou `K.M.`) e **nunca** inclua data de nascimento ou diagnósticos clínicos neste formulário. O espaço para o nome completo sai pronto no documento para preenchimento local.')
 
     col_esc1, col_esc2, col_esc3 = st.columns([1.5, 1, 1])
     with col_esc1:
@@ -1249,7 +1287,6 @@ with aba6:
 
     prof_nome = st.text_input('Professor(a) Responsável:', value='Laura Vilani Molinari', key='txt_prof_rel')
 
-    # Puxa habilidades e conteúdos já filtrados das planilhas para facilitar a seleção
     aulas_ref_rel = obter_aulas_disponiveis(dados_csv, componente_sel, ano_serie_sel, trimestre_sel)
     lista_habs_rel = list(dict.fromkeys([f"{a['habilidade']} - {a['tema']}" for a in aulas_ref_rel if a['tema']]))
 
@@ -1299,7 +1336,7 @@ with aba6:
             key='ta_obs_bd',
         )
 
-        if st.button('🚀 Gerar Parecer de Baixo Desempenho (.DOCX)', type='primary', key='btn_gerar_bd'):
+        if st.button('🚀 Gerar Parecer de Baixo Desempenho (Google Docs)', type='primary', key='btn_gerar_bd'):
             prompt_bd = f"""
 Redija os 3 campos descritivos oficiais de um PARECER DESCRITIVO DE BAIXO DESEMPENHO ({trimestre_sel} de 2026) para o componente {componente_sel} ({turma_rel}).
 IMPORTANTE (LGPD): Refira-se sempre como "o(a) estudante" (nunca invente nomes). Seja objetivo, técnico, respeitoso e sem juízos de valor.
@@ -1320,58 +1357,125 @@ Divida a resposta EXATAMENTE nestas 3 etiquetas:
 """
             with st.spinner('Redigindo Parecer Descritivo de Baixo Desempenho...'):
                 txt_bd, err_bd = gerar_conteudo_gemini(prompt_bd, api_key)
-                if not err_bd and txt_bd:
+                if err_bd:
+                    st.error(err_bd)
+                elif txt_bd:
                     b1 = txt_bd.split('---BLOCO1---')[-1].split('---BLOCO2---')[0].strip() if '---BLOCO1---' in txt_bd else txt_bd
                     b2 = txt_bd.split('---BLOCO2---')[-1].split('---BLOCO3---')[0].strip() if '---BLOCO2---' in txt_bd else ''
                     b3 = txt_bd.split('---BLOCO3---')[-1].strip() if '---BLOCO3---' in txt_bd else ''
 
-                    st.markdown('#### 📄 Prévia do Parecer Gerado:')
-                    st.info(f"**Desenvolvimento Pedagógico:**\n{b1}\n\n**Registro Descritivo:**\n{b2}\n\n**Replanejamento:**\n{b3}")
-
-                    doc_bd = Document()
-                    p_cab = doc_bd.add_paragraph()
-                    p_cab.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    if 'João de Oliveira' in escola_sel:
-                        r1 = p_cab.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR\n')
-                    else:
-                        r1 = p_cab.add_run('COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nEnsino Fundamental e Médio – Curitiba/PR\n')
-                    r1.bold = True
-                    r1.font.size = Pt(11)
-                    r2 = p_cab.add_run(f'PARECER DESCRITIVO DE BAIXO DESEMPENHO - {trimestre_sel.upper()} DE 2026')
-                    r2.bold = True
-                    r2.font.size = Pt(12)
-                    r2.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
-
-                    doc_bd.add_paragraph(f"ESTUDANTE: {iniciais_est or '____________________________________'}   TURMA: {turma_rel}   MÉDIA: {media_trim or '______'}")
-                    doc_bd.add_paragraph(f"COMPONENTE CURRICULAR: {componente_sel}   |   PROFESSOR(A): {prof_nome}")
-                    doc_bd.add_paragraph(f"Possui PEI/Laudo: ({'X' if tem_laudo=='Sim' else ' '}) Sim  ({'X' if tem_laudo=='Não' else ' '}) Não   |   Já foi retido: ({'X' if ja_retido=='Sim' else ' '}) Sim  ({'X' if ja_retido=='Não' else ' '}) Não")
-
-                    h_bd1 = doc_bd.add_heading('DESENVOLVIMENTO PEDAGÓGICO (Habilidades não consolidadas)', level=2)
-                    p_b1 = doc_bd.add_paragraph(b1)
-                    p_b1.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-
-                    h_bd2 = doc_bd.add_heading('ENGAJAMENTO E ROTINA ESCOLAR', level=2)
-                    doc_bd.add_paragraph(f"• Frequência escolar: {freq_bd}\n• Recursos Educacionais Digitais: {plat_bd}\n• Realização das atividades: {ativ_bd}\n• Organização e rotina: {org_bd}\n• Participação nas aulas: {part_bd}")
-                    p_b2 = doc_bd.add_paragraph(b2)
-                    p_b2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-
-                    h_bd3 = doc_bd.add_heading('REPLANO DAS AÇÕES PARA O PRÓXIMO TRIMESTRE', level=2)
-                    p_b3 = doc_bd.add_paragraph(b3)
-                    p_b3.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-
-                    doc_bd.add_paragraph('\nAssinatura do(a) Professor(a): _______________________________________\nAssinatura do(a) Pedagogo(a): _________________________________________\nCuritiba, _____/_____/2026.')
-
-                    buf_bd = io.BytesIO()
-                    doc_bd.save(buf_bd)
-                    buf_bd.seek(0)
-                    st.download_button(
-                        label='📥 Baixar Parecer de Baixo Desempenho (.DOCX)',
-                        data=buf_bd.getvalue(),
-                        file_name=gerar_nome_arquivo('Parecer_Baixo_Desempenho', turma_rel, trimestre_sel, iniciais_est or 'Estudante', 'docx'),
-                        mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                        key='dl_bd_docx',
+                    cab_escola = (
+                        'COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – Curitiba/PR'
+                        if 'João de Oliveira' in escola_sel
+                        else 'COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nEnsino Fundamental e Médio – Curitiba/PR'
                     )
-        # --------------------------------------------------------------------------
+                    tit_doc = f'PARECER DESCRITIVO DE BAIXO DESEMPENHO - {trimestre_sel.upper()} DE 2026'
+                    linha_est = f"ESTUDANTE: {iniciais_est or '____________________________________'}   TURMA: {turma_rel}   MÉDIA: {media_trim or '______'}"
+                    linha_prof = f"COMPONENTE CURRICULAR: {componente_sel}   |   PROFESSOR(A): {prof_nome}"
+                    linha_checks = f"Possui PEI/Laudo: ({'X' if tem_laudo=='Sim' else ' '}) Sim  ({'X' if tem_laudo=='Não' else ' '}) Não   |   Já foi retido: ({'X' if ja_retido=='Sim' else ' '}) Sim  ({'X' if ja_retido=='Não' else ' '}) Não"
+                    lista_engajamento = (
+                        f"• Frequência escolar: {freq_bd}\n"
+                        f"• Recursos Educacionais Digitais: {plat_bd}\n"
+                        f"• Realização das atividades: {ativ_bd}\n"
+                        f"• Organização e rotina: {org_bd}\n"
+                        f"• Participação nas aulas: {part_bd}"
+                    )
+                    assinaturas_bd = 'Assinatura do(a) Professor(a): _______________________________________\nAssinatura do(a) Pedagogo(a): _________________________________________\nCuritiba, _____/_____/2026.'
+
+                    st.session_state['parecer_bd_pronto'] = {
+                        'b1': b1,
+                        'b2': b2,
+                        'b3': b3,
+                        'nome_arquivo': gerar_nome_arquivo('Parecer_Baixo_Desempenho', turma_rel, trimestre_sel, iniciais_est or 'Estudante', 'docx'),
+                        'payload_gdocs': {
+                            'acao': 'criar_google_docs',
+                            'titulo_arquivo': gerar_nome_arquivo('Parecer_Baixo_Desempenho', turma_rel, trimestre_sel, iniciais_est or 'Estudante', 'gdoc').replace('.gdoc', ''),
+                            'cabecalho_escola': cab_escola,
+                            'titulo_documento': tit_doc,
+                            'blocos': [
+                                {'tipo': 'paragrafo', 'texto': f"{linha_est}\n{linha_prof}\n{linha_checks}"},
+                                {'tipo': 'subtitulo', 'texto': 'DESENVOLVIMENTO PEDAGÓGICO (Habilidades não consolidadas)'},
+                                {'tipo': 'paragrafo', 'texto': b1, 'justificado': True},
+                                {'tipo': 'subtitulo', 'texto': 'ENGAJAMENTO E ROTINA ESCOLAR'},
+                                {'tipo': 'paragrafo', 'texto': lista_engajamento},
+                                {'tipo': 'paragrafo', 'texto': b2, 'justificado': True},
+                                {'tipo': 'subtitulo', 'texto': 'REPLANO DAS AÇÕES PARA O PRÓXIMO TRIMESTRE'},
+                                {'tipo': 'paragrafo', 'texto': b3, 'justificado': True},
+                                {'tipo': 'paragrafo', 'texto': f"\n{assinaturas_bd}"},
+                            ],
+                        },
+                        'cab_escola': cab_escola,
+                        'tit_doc': tit_doc,
+                        'linha_est': linha_est,
+                        'linha_prof': linha_prof,
+                        'linha_checks': linha_checks,
+                        'lista_engajamento': lista_engajamento,
+                        'assinaturas_bd': assinaturas_bd,
+                    }
+                    st.session_state.pop('url_gdocs_bd', None)
+
+        if 'parecer_bd_pronto' in st.session_state:
+            dados_bd = st.session_state['parecer_bd_pronto']
+            st.markdown('#### 📄 Prévia do Parecer Gerado:')
+            st.info(f"**Desenvolvimento Pedagógico:**\n{dados_bd['b1']}\n\n**Registro Descritivo:**\n{dados_bd['b2']}\n\n**Replanejamento:**\n{dados_bd['b3']}")
+
+            # Monta .DOCX configurado para Google Docs
+            doc_bd = preparar_doc_padrao_gdocs()
+            p_cab = doc_bd.add_paragraph()
+            p_cab.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r1 = p_cab.add_run(dados_bd['cab_escola'] + '\n')
+            r1.bold = True
+            r1.font.size = Pt(11)
+            r2 = p_cab.add_run(dados_bd['tit_doc'])
+            r2.bold = True
+            r2.font.size = Pt(12)
+            r2.font.color.rgb = RGBColor(0x1B, 0x36, 0x5D)
+
+            doc_bd.add_paragraph(dados_bd['linha_est'])
+            doc_bd.add_paragraph(dados_bd['linha_prof'])
+            doc_bd.add_paragraph(dados_bd['linha_checks'])
+
+            doc_bd.add_heading('DESENVOLVIMENTO PEDAGÓGICO (Habilidades não consolidadas)', level=2)
+            p_b1 = doc_bd.add_paragraph(dados_bd['b1'])
+            p_b1.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+            doc_bd.add_heading('ENGAJAMENTO E ROTINA ESCOLAR', level=2)
+            doc_bd.add_paragraph(dados_bd['lista_engajamento'])
+            p_b2 = doc_bd.add_paragraph(dados_bd['b2'])
+            p_b2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+            doc_bd.add_heading('REPLANO DAS AÇÕES PARA O PRÓXIMO TRIMESTRE', level=2)
+            p_b3 = doc_bd.add_paragraph(dados_bd['b3'])
+            p_b3.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            doc_bd.add_paragraph('\n' + dados_bd['assinaturas_bd'])
+
+            buf_bd = io.BytesIO()
+            doc_bd.save(buf_bd)
+            buf_bd.seek(0)
+
+            col_btn_bd1, col_btn_bd2 = st.columns(2)
+            with col_btn_bd1:
+                if st.button('📄 Criar Direto no Google Docs', type='primary', use_container_width=True, key='btn_gdocs_bd'):
+                    with st.spinner('Criando documento no seu Google Drive...'):
+                        ok_g, res_g = enviar_relatorio_google_docs(dados_bd['payload_gdocs'])
+                        if ok_g:
+                            st.session_state['url_gdocs_bd'] = res_g
+                        else:
+                            st.error(res_g)
+                if st.session_state.get('url_gdocs_bd'):
+                    st.link_button('🔗 Abrir Parecer no Google Docs', st.session_state['url_gdocs_bd'], use_container_width=True)
+
+            with col_btn_bd2:
+                st.download_button(
+                    label='📥 Baixar .DOCX (Compatível Google Docs)',
+                    data=buf_bd.getvalue(),
+                    file_name=dados_bd['nome_arquivo'],
+                    mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    use_container_width=True,
+                    key='dl_bd_docx',
+                )
+
+    # --------------------------------------------------------------------------
     # SUB-ABA 2: PARECER DE ESTUDANTE RETIDO (RELATÓRIO FINAL - JOF & ELIAS ABRAHÃO)
     # --------------------------------------------------------------------------
     with sub_retido:
@@ -1397,6 +1501,8 @@ Divida a resposta EXATAMENTE nestas 3 etiquetas:
             key='ta_evid_ret',
         )
 
+        asp_med = asp_aut = asp_resp = asp_aten = 'Às vezes'
+        enc_esp_ea = []
         if 'Elias Abrahão' in escola_sel:
             st.markdown('**Aspectos Observados no Processo (Modelo Elias Abrahão):**')
             c_ea1, c_ea2 = st.columns(2)
@@ -1412,7 +1518,7 @@ Divida a resposta EXATAMENTE nestas 3 etiquetas:
                 key='ms_ea_enc',
             )
 
-        if st.button('🚀 Gerar Parecer Oficial (.DOCX)', type='primary', key='btn_gerar_ret'):
+        if st.button('🚀 Gerar Parecer Oficial (Google Docs)', type='primary', key='btn_gerar_ret'):
             prompt_ret = f"""
 Redija os textos pedagógicos oficiais de um PARECER DESCRITIVO DE APRENDIZAGEM ({componente_sel} - {turma_rel}) seguindo rigorosamente as normas da Seed-PR (objetividade, sigilo, sem juízos de valor ou hipóteses diagnósticas).
 Use sempre "o(a) estudante".
@@ -1437,138 +1543,239 @@ Divida a resposta em 5 blocos exatos:
 """
             with st.spinner('Gerando Parecer Oficial...'):
                 txt_ret, err_ret = gerar_conteudo_gemini(prompt_ret, api_key)
-                if not err_ret and txt_ret:
+                if err_ret:
+                    st.error(err_ret)
+                elif txt_ret:
                     r1_t = txt_ret.split('---R1---')[-1].split('---R2---')[0].strip() if '---R1---' in txt_ret else txt_ret
                     r2_t = txt_ret.split('---R2---')[-1].split('---R3---')[0].strip() if '---R2---' in txt_ret else ''
                     r3_t = txt_ret.split('---R3---')[-1].split('---R4---')[0].strip() if '---R3---' in txt_ret else ''
                     r4_t = txt_ret.split('---R4---')[-1].split('---R5---')[0].strip() if '---R4---' in txt_ret else ''
                     r5_t = txt_ret.split('---R5---')[-1].strip() if '---R5---' in txt_ret else ''
 
-                    st.info(f"**Habilidades não consolidadas:**\n{r1_t}\n\n**Intervenções / Se Liga!:**\n{r3_t}\n\n**Dificuldades persistentes:**\n{r4_t}\n\n**Sugestões para o próximo ano:**\n{r5_t}")
+                    st.session_state['parecer_ret_pronto'] = {
+                        'escola_sel': escola_sel,
+                        'iniciais_est': iniciais_est,
+                        'turma_rel': turma_rel,
+                        'prof_nome': prof_nome,
+                        'componente_sel': componente_sel,
+                        'tema_aula': tema_aula,
+                        'sit_ret': sit_ret,
+                        'habs_ret': habs_ret,
+                        'evid_ret': evid_ret,
+                        'asp_med': asp_med,
+                        'asp_aut': asp_aut,
+                        'asp_resp': asp_resp,
+                        'asp_aten': asp_aten,
+                        'enc_esp_ea': enc_esp_ea,
+                        'r1_t': r1_t,
+                        'r2_t': r2_t,
+                        'r3_t': r3_t,
+                        'r4_t': r4_t,
+                        'r5_t': r5_t,
+                    }
+                    st.session_state.pop('url_gdocs_ret', None)
 
-                    doc_ret = Document()
-                    p_cab_r = doc_ret.add_paragraph()
-                    p_cab_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if 'parecer_ret_pronto' in st.session_state:
+            d_ret = st.session_state['parecer_ret_pronto']
+            st.info(f"**Habilidades não consolidadas:**\n{d_ret['r1_t']}\n\n**Intervenções / Se Liga!:**\n{d_ret['r3_t']}\n\n**Dificuldades persistentes:**\n{d_ret['r4_t']}\n\n**Sugestões para o próximo ano:**\n{d_ret['r5_t']}")
 
-                    if 'João de Oliveira' in escola_sel:
-                        rc1 = p_cab_r.add_run('COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – TEL: 3246-6922 – Curitiba/PR\n')
-                        rc1.bold = True
-                        rc2 = p_cab_r.add_run('RELATÓRIO FINAL – PARECER DESCRITIVO DO PROFESSOR – ESTUDANTES RETIDOS')
-                        rc2.bold = True
+            doc_ret = preparar_doc_padrao_gdocs()
+            p_cab_r = doc_ret.add_paragraph()
+            p_cab_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
-                        doc_ret.add_paragraph(f"Professor(a): {prof_nome}   |   Turma/Componente: {turma_rel} - {componente_sel}\nNome do Aluno(a): {iniciais_est or '_______________________________________'}")
+            if 'João de Oliveira' in d_ret['escola_sel']:
+                cab_r_txt = 'COLÉGIO ESTADUAL JOÃO DE OLIVEIRA FRANCO - EFM\nRua Manoel da Nóbrega, 1489 – Fanny – TEL: 3246-6922 – Curitiba/PR'
+                tit_r_txt = 'RELATÓRIO FINAL – PARECER DESCRITIVO DO PROFESSOR – ESTUDANTES RETIDOS'
+                rc1 = p_cab_r.add_run(cab_r_txt + '\n')
+                rc1.bold = True
+                rc2 = p_cab_r.add_run(tit_r_txt)
+                rc2.bold = True
 
-                        tbl_r = doc_ret.add_table(rows=4, cols=2)
-                        tbl_r.style = 'Table Grid'
-                        perguntas_r = [
-                            ('Quais foram as habilidades não desenvolvidas pelo estudante?', r1_t),
-                            ('De quais conteúdos essenciais para a série seguinte o estudante não se apropriou?', r2_t),
-                            ('Quais foram as ações desenvolvidas para oportunizar a aprendizagem do estudante?', r3_t),
-                            ('Quais os encaminhamentos propostos no "Se Liga!" e a que se deve a não recuperação?', r4_t),
-                        ]
-                        for idx, (perg, resp) in enumerate(perguntas_r):
-                            tbl_r.cell(idx, 0).text = perg
-                            tbl_r.cell(idx, 1).text = resp
+                id_jof = f"Professor(a): {d_ret['prof_nome']}   |   Turma/Componente: {d_ret['turma_rel']} - {d_ret['componente_sel']}\nNome do Aluno(a): {d_ret['iniciais_est'] or '_______________________________________'}"
+                doc_ret.add_paragraph(id_jof)
 
-                        doc_ret.add_paragraph('\nAssinatura do(a) Professor(a): _______________________________________\nAssinatura Equipe Pedagógica: _____________________________________\nCuritiba, _____/_____/2026.')
-                    else:
-                        # MODELO OFICIAL COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO
-                        rc1 = p_cab_r.add_run('COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nENSINO FUNDAMENTAL E MÉDIO\n')
-                        rc1.bold = True
-                        rc2 = p_cab_r.add_run('PARECER DESCRITIVO DE APRENDIZAGEM E ENCAMINHAMENTOS PEDAGÓGICOS - 2026')
-                        rc2.bold = True
+                perguntas_r = [
+                    ('Quais foram as habilidades não desenvolvidas pelo estudante?', d_ret['r1_t']),
+                    ('De quais conteúdos essenciais para a série seguinte o estudante não se apropriou?', d_ret['r2_t']),
+                    ('Quais foram as ações desenvolvidas para oportunizar a aprendizagem do estudante?', d_ret['r3_t']),
+                    ('Quais os encaminhamentos propostos no "Se Liga!" e a que se deve a não recuperação?', d_ret['r4_t']),
+                ]
+                tbl_r = doc_ret.add_table(rows=4, cols=2)
+                tbl_r.style = 'Table Grid'
+                for idx, (perg, resp) in enumerate(perguntas_r):
+                    tbl_r.cell(idx, 0).text = perg
+                    tbl_r.cell(idx, 1).text = resp
+                ajustar_larguras_tabela(tbl_r, [2.4, 4.3])
 
-                        doc_ret.add_heading('I. Identificação do Estudante', level=2)
-                        tbl_id = doc_ret.add_table(rows=3, cols=2)
-                        tbl_id.style = 'Table Grid'
-                        tbl_id.cell(0, 0).text = f"Nome Completo do estudante: {iniciais_est or '___________________________'}"
-                        tbl_id.cell(0, 1).text = f"Turma: {turma_rel}"
-                        tbl_id.cell(1, 0).text = f"Professor(a) Responsável: {prof_nome}"
-                        tbl_id.cell(1, 1).text = f"Componente Curricular: {componente_sel}"
-                        m_freq = 'X' if 'Frequência' in sit_ret else ' '
-                        m_rend = 'X' if 'Rendimento' in sit_ret else ' '
-                        m_cons = 'X' if 'Conselho' in sit_ret else ' '
-                        m_med = 'X' if 'média' in sit_ret else ' '
-                        tbl_id.cell(2, 0).text = 'Situação escolar do estudante:'
-                        tbl_id.cell(2, 1).text = f"({m_freq}) Frequência Insuficiente (<75%)   ({m_rend}) Rendimento insuficiente\n({m_cons}) Aprovado por Conselho   ({m_med}) Aprovado com dificuldades"
+                ass_jof = 'Assinatura do(a) Professor(a): _______________________________________\nAssinatura Equipe Pedagógica: _____________________________________\nCuritiba, _____/_____/2026.'
+                doc_ret.add_paragraph('\n' + ass_jof)
 
-                        doc_ret.add_heading('II. Análise do Desempenho Acadêmico', level=2)
-                        p_a = doc_ret.add_paragraph()
-                        p_a.add_run('A. Habilidades essenciais não consolidadas:\n').bold = True
-                        p_a.add_run(r1_t)
-                        p_a.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                payload_ret_gdocs = {
+                    'acao': 'criar_google_docs',
+                    'titulo_arquivo': gerar_nome_arquivo('Parecer_JOF', d_ret['turma_rel'], d_ret['componente_sel'], d_ret['iniciais_est'] or 'Estudante', 'gdoc').replace('.gdoc', ''),
+                    'cabecalho_escola': cab_r_txt,
+                    'titulo_documento': tit_r_txt,
+                    'blocos': [
+                        {'tipo': 'paragrafo', 'texto': id_jof},
+                        {'tipo': 'tabela', 'cabecalho_destaque': False, 'linhas': [[p, r] for p, r in perguntas_r]},
+                        {'tipo': 'paragrafo', 'texto': f"\n{ass_jof}"},
+                    ],
+                }
+            else:
+                cab_r_txt = 'COLÉGIO ESTADUAL PROFESSOR ELIAS ABRAHÃO\nENSINO FUNDAMENTAL E MÉDIO'
+                tit_r_txt = 'PARECER DESCRITIVO DE APRENDIZAGEM E ENCAMINHAMENTOS PEDAGÓGICOS - 2026'
+                rc1 = p_cab_r.add_run(cab_r_txt + '\n')
+                rc1.bold = True
+                rc2 = p_cab_r.add_run(tit_r_txt)
+                rc2.bold = True
 
-                        p_b = doc_ret.add_paragraph()
-                        p_b.add_run('B. Nível de Domínio das Habilidades Essenciais:').bold = True
-                        lista_h_tabela = habs_ret if habs_ret else [tema_aula]
-                        tbl_hab = doc_ret.add_table(rows=len(lista_h_tabela) + 1, cols=5)
-                        tbl_hab.style = 'Table Grid'
-                        cab_hab = ['Habilidade Essencial', 'Plenamente Dominada', 'Em Desenvolvimento', 'Não Consolidada', 'Evidências observadas']
-                        for c_i, titulo_c in enumerate(cab_hab):
-                            tbl_hab.cell(0, c_i).text = titulo_c
-                        for r_i, h_item in enumerate(lista_h_tabela, start=1):
-                            tbl_hab.cell(r_i, 0).text = h_item
-                            tbl_hab.cell(r_i, 1).text = '(   )'
-                            tbl_hab.cell(r_i, 2).text = '(   )'
-                            tbl_hab.cell(r_i, 3).text = '( X )'
-                            tbl_hab.cell(r_i, 4).text = evid_ret[:80] if evid_ret else 'Avaliações e registros em sala'
+                m_freq = 'X' if 'Frequência' in d_ret['sit_ret'] else ' '
+                m_rend = 'X' if 'Rendimento' in d_ret['sit_ret'] else ' '
+                m_cons = 'X' if 'Conselho' in d_ret['sit_ret'] else ' '
+                m_med = 'X' if 'média' in d_ret['sit_ret'] else ' '
 
-                        p_c = doc_ret.add_paragraph()
-                        p_c.add_run('\nC. Estratégias e intervenções pedagógicas realizadas (incluindo Se Liga!):\n').bold = True
+                linhas_id = [
+                    [f"Nome Completo do estudante: {d_ret['iniciais_est'] or '___________________________'}", f"Turma: {d_ret['turma_rel']}"],
+                    [f"Professor(a) Responsável: {d_ret['prof_nome']}", f"Componente Curricular: {d_ret['componente_sel']}"],
+                    ['Situação escolar do estudante:', f"({m_freq}) Frequência Insuficiente (<75%)   ({m_rend}) Rendimento insuficiente\n({m_cons}) Aprovado por Conselho   ({m_med}) Aprovado com dificuldades"],
+                ]
+                doc_ret.add_heading('I. Identificação do Estudante', level=2)
+                tbl_id = doc_ret.add_table(rows=3, cols=2)
+                tbl_id.style = 'Table Grid'
+                for r_idx, l_vals in enumerate(linhas_id):
+                    tbl_id.cell(r_idx, 0).text = l_vals[0]
+                    tbl_id.cell(r_idx, 1).text = l_vals[1]
+                ajustar_larguras_tabela(tbl_id, [3.5, 3.2])
 
-                        p_c.add_run(r3_t)
-                        p_c.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                doc_ret.add_heading('II. Análise do Desempenho Acadêmico', level=2)
+                p_a = doc_ret.add_paragraph()
+                p_a.add_run('A. Habilidades essenciais não consolidadas:\n').bold = True
+                p_a.add_run(d_ret['r1_t'])
+                p_a.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
-                        p_d = doc_ret.add_paragraph()
-                        p_d.add_run('D. Avanços observados e dificuldades persistentes:\n').bold = True
-                        p_d.add_run(r4_t)
-                        p_d.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                p_b = doc_ret.add_paragraph()
+                p_b.add_run('B. Nível de Domínio das Habilidades Essenciais:').bold = True
+                lista_h_tabela = d_ret['habs_ret'] if d_ret['habs_ret'] else [d_ret['tema_aula']]
+                cab_hab = ['Habilidade Essencial', 'Plenamente Dominada', 'Em Desenvolvimento', 'Não Consolidada', 'Evidências observadas']
+                linhas_hab_gdocs = [cab_hab]
 
-                        p_e = doc_ret.add_paragraph()
-                        p_e.add_run('E. Aspectos observados no processo de ensino e aprendizagem:').bold = True
-                        tbl_asp = doc_ret.add_table(rows=5, cols=4)
-                        tbl_asp.style = 'Table Grid'
-                        tbl_asp.cell(0, 0).text = 'Aspecto Observado'
-                        tbl_asp.cell(0, 1).text = 'Sim'
-                        tbl_asp.cell(0, 2).text = 'Não'
-                        tbl_asp.cell(0, 3).text = 'Às vezes'
-                        linhas_asp = [
-                            ('Necessita de mediação frequente para iniciar e concluir as atividades propostas', asp_med),
-                            ('Apresenta dificuldade na realização autônoma das atividades', asp_aut),
-                            ('Dificuldades em realizar contatos com os responsáveis nas datas registradas', asp_resp),
-                            ('Apresenta dificuldade em manter a atenção durante atividades de longa duração', asp_aten),
-                        ]
-                        for idx_a, (txt_a, val_a) in enumerate(linhas_asp, start=1):
-                            tbl_asp.cell(idx_a, 0).text = txt_a
-                            tbl_asp.cell(idx_a, 1).text = '( X )' if val_a == 'Sim' else '(   )'
-                            tbl_asp.cell(idx_a, 2).text = '( X )' if val_a == 'Não' else '(   )'
-                            tbl_asp.cell(idx_a, 3).text = '( X )' if val_a == 'Às vezes' else '(   )'
+                tbl_hab = doc_ret.add_table(rows=len(lista_h_tabela) + 1, cols=5)
+                tbl_hab.style = 'Table Grid'
+                for c_i, titulo_c in enumerate(cab_hab):
+                    tbl_hab.cell(0, c_i).text = titulo_c
+                for r_i, h_item in enumerate(lista_h_tabela, start=1):
+                    evid_txt = d_ret['evid_ret'][:80] if d_ret['evid_ret'] else 'Avaliações e registros em sala'
+                    linha_atual = [h_item, '(   )', '(   )', '( X )', evid_txt]
+                    linhas_hab_gdocs.append(linha_atual)
+                    for c_i, val_c in enumerate(linha_atual):
+                        tbl_hab.cell(r_i, c_i).text = val_c
+                ajustar_larguras_tabela(tbl_hab, [2.1, 0.95, 0.95, 0.95, 1.75])
 
-                        doc_ret.add_heading('III. Sugestões e Encaminhamentos Pedagógicos para 2027', level=2)
-                        p_iii = doc_ret.add_paragraph(r5_t)
-                        p_iii.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                p_c = doc_ret.add_paragraph()
+                p_c.add_run('\nC. Estratégias e intervenções pedagógicas realizadas (incluindo Se Liga!):\n').bold = True
+                p_c.add_run(d_ret['r3_t'])
+                p_c.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
-                        p_iiic = doc_ret.add_paragraph()
-                        p_iiic.add_run('C. Encaminhamento para serviços especializados:\n').bold = True
-                        opcoes_enc = ['Apoio Psicológico/Social', 'Acompanhamento de Saúde', 'Sala de Recursos Multifuncionais', 'Atendimento Educacional Especializado']
-                        p_iiic.add_run('   '.join([f"({'X' if op in enc_esp_ea else ' '}) {op}" for op in opcoes_enc]))
+                p_d = doc_ret.add_paragraph()
+                p_d.add_run('D. Avanços observados e dificuldades persistentes:\n').bold = True
+                p_d.add_run(d_ret['r4_t'])
+                p_d.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
-                        doc_ret.add_paragraph('\nCuritiba, _____/_____/2026.')
-                        tbl_ass = doc_ret.add_table(rows=4, cols=2)
-                        tbl_ass.style = 'Table Grid'
-                        tbl_ass.cell(0, 0).text = 'NOME COMPLETO'
-                        tbl_ass.cell(0, 1).text = 'ASSINATURA'
-                        tbl_ass.cell(1, 0).text = f'Professor(a): {prof_nome}'
-                        tbl_ass.cell(2, 0).text = 'Pedagogo(a):'
-                        tbl_ass.cell(3, 0).text = 'Direção:'
+                p_e = doc_ret.add_paragraph()
+                p_e.add_run('E. Aspectos observados no processo de ensino e aprendizagem:').bold = True
+                linhas_asp = [
+                    ('Necessita de mediação frequente para iniciar e concluir as atividades propostas', d_ret['asp_med']),
+                    ('Apresenta dificuldade na realização autônoma das atividades', d_ret['asp_aut']),
+                    ('Dificuldades em realizar contatos com os responsáveis nas datas registradas', d_ret['asp_resp']),
+                    ('Apresenta dificuldade em manter a atenção durante atividades de longa duração', d_ret['asp_aten']),
+                ]
+                linhas_asp_gdocs = [['Aspecto Observado', 'Sim', 'Não', 'Às vezes']]
+                tbl_asp = doc_ret.add_table(rows=5, cols=4)
+                tbl_asp.style = 'Table Grid'
+                for c_i, h_txt in enumerate(linhas_asp_gdocs[0]):
+                    tbl_asp.cell(0, c_i).text = h_txt
+                for idx_a, (txt_a, val_a) in enumerate(linhas_asp, start=1):
+                    row_a = [
+                        txt_a,
+                        '( X )' if val_a == 'Sim' else '(   )',
+                        '( X )' if val_a == 'Não' else '(   )',
+                        '( X )' if val_a == 'Às vezes' else '(   )',
+                    ]
+                    linhas_asp_gdocs.append(row_a)
+                    for c_i, val_c in enumerate(row_a):
+                        tbl_asp.cell(idx_a, c_i).text = val_c
+                ajustar_larguras_tabela(tbl_asp, [4.3, 0.75, 0.75, 0.9])
 
-                    buf_ret = io.BytesIO()
-                    doc_ret.save(buf_ret)
-                    buf_ret.seek(0)
-                    st.download_button(
-                        label='📥 Baixar Parecer Oficial (.DOCX)',
-                        data=buf_ret.getvalue(),
-                        file_name=gerar_nome_arquivo('Parecer_Elias_Abrahao' if 'Elias' in escola_sel else 'Parecer_JOF', turma_rel, componente_sel, iniciais_est or 'Estudante', 'docx'),
-                        mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                        key='dl_ret_docx',
-                    )
+                doc_ret.add_heading('III. Sugestões e Encaminhamentos Pedagógicos para 2027', level=2)
+                p_iii = doc_ret.add_paragraph(d_ret['r5_t'])
+                p_iii.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+                opcoes_enc = ['Apoio Psicológico/Social', 'Acompanhamento de Saúde', 'Sala de Recursos Multifuncionais', 'Atendimento Educacional Especializado']
+                txt_enc_marcado = '   '.join([f"({'X' if op in d_ret['enc_esp_ea'] else ' '}) {op}" for op in opcoes_enc])
+                p_iiic = doc_ret.add_paragraph()
+                p_iiic.add_run('C. Encaminhamento para serviços especializados:\n').bold = True
+                p_iiic.add_run(txt_enc_marcado)
+
+                doc_ret.add_paragraph('\nCuritiba, _____/_____/2026.')
+                linhas_ass = [
+                    ['NOME COMPLETO', 'ASSINATURA'],
+                    [f"Professor(a): {d_ret['prof_nome']}", ''],
+                    ['Pedagogo(a):', ''],
+                    ['Direção:', ''],
+                ]
+                tbl_ass = doc_ret.add_table(rows=4, cols=2)
+                tbl_ass.style = 'Table Grid'
+                for r_i, l_ass in enumerate(linhas_ass):
+                    tbl_ass.cell(r_i, 0).text = l_ass[0]
+                    tbl_ass.cell(r_i, 1).text = l_ass[1]
+                ajustar_larguras_tabela(tbl_ass, [3.4, 3.3])
+
+                payload_ret_gdocs = {
+                    'acao': 'criar_google_docs',
+                    'titulo_arquivo': gerar_nome_arquivo('Parecer_Elias_Abrahao', d_ret['turma_rel'], d_ret['componente_sel'], d_ret['iniciais_est'] or 'Estudante', 'gdoc').replace('.gdoc', ''),
+                    'cabecalho_escola': cab_r_txt,
+                    'titulo_documento': tit_r_txt,
+                    'blocos': [
+                        {'tipo': 'subtitulo', 'texto': 'I. Identificação do Estudante'},
+                        {'tipo': 'tabela', 'cabecalho_destaque': False, 'linhas': linhas_id},
+                        {'tipo': 'subtitulo', 'texto': 'II. Análise do Desempenho Acadêmico'},
+                        {'tipo': 'campo_rotulo', 'rotulo': 'A. Habilidades essenciais não consolidadas:', 'texto': d_ret['r1_t']},
+                        {'tipo': 'paragrafo', 'texto': 'B. Nível de Domínio das Habilidades Essenciais:', 'negrito': True},
+                        {'tipo': 'tabela', 'cabecalho_destaque': True, 'linhas': linhas_hab_gdocs},
+                        {'tipo': 'campo_rotulo', 'rotulo': 'C. Estratégias e intervenções pedagógicas realizadas (incluindo Se Liga!):', 'texto': d_ret['r3_t']},
+                        {'tipo': 'campo_rotulo', 'rotulo': 'D. Avanços observados e dificuldades persistentes:', 'texto': d_ret['r4_t']},
+                        {'tipo': 'paragrafo', 'texto': 'E. Aspectos observados no processo de ensino e aprendizagem:', 'negrito': True},
+                        {'tipo': 'tabela', 'cabecalho_destaque': True, 'linhas': linhas_asp_gdocs},
+                        {'tipo': 'subtitulo', 'texto': 'III. Sugestões e Encaminhamentos Pedagógicos para 2027'},
+                        {'tipo': 'paragrafo', 'texto': d_ret['r5_t'], 'justificado': True},
+                        {'tipo': 'campo_rotulo', 'rotulo': 'C. Encaminhamento para serviços especializados:', 'texto': txt_enc_marcado},
+                        {'tipo': 'paragrafo', 'texto': '\nCuritiba, _____/_____/2026.'},
+                        {'tipo': 'tabela', 'cabecalho_destaque': True, 'linhas': linhas_ass},
+                    ],
+                }
+
+            buf_ret = io.BytesIO()
+            doc_ret.save(buf_ret)
+            buf_ret.seek(0)
+
+            col_btn_ret1, col_btn_ret2 = st.columns(2)
+            with col_btn_ret1:
+                if st.button('📄 Criar Direto no Google Docs', type='primary', use_container_width=True, key='btn_gdocs_ret'):
+                    with st.spinner('Criando documento no seu Google Drive...'):
+                        ok_r, res_r = enviar_relatorio_google_docs(payload_ret_gdocs)
+                        if ok_r:
+                            st.session_state['url_gdocs_ret'] = res_r
+                        else:
+                            st.error(res_r)
+                if st.session_state.get('url_gdocs_ret'):
+                    st.link_button('🔗 Abrir Parecer no Google Docs', st.session_state['url_gdocs_ret'], use_container_width=True)
+
+            with col_btn_ret2:
+                st.download_button(
+                    label='📥 Baixar .DOCX (Compatível Google Docs)',
+                    data=buf_ret.getvalue(),
+                    file_name=gerar_nome_arquivo('Parecer_Elias_Abrahao' if 'Elias' in d_ret['escola_sel'] else 'Parecer_JOF', d_ret['turma_rel'], d_ret['componente_sel'], d_ret['iniciais_est'] or 'Estudante', 'docx'),
+                    mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    use_container_width=True,
+                    key='dl_ret_docx',
+                )
