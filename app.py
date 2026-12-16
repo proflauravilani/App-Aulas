@@ -231,19 +231,29 @@ def enviar_relatorio_google_docs(payload):
     if not url_docs:
         return False, 'Adicione DOCS_WEBAPP_URL nos Secrets do Streamlit para criar direto no Google Docs.'
     try:
-        r = requests.post(url_docs, json=payload, timeout=25, allow_redirects=True)
+        r = requests.post(url_docs, json=payload, timeout=90, allow_redirects=True)
         if r.status_code == 200:
             try:
                 resp = r.json()
             except ValueError:
-                trecho = (r.text or '').strip()[:300]
-                if not trecho:
+                import re
+                import html as html_lib
+                bruto = r.text or ''
+                if not bruto.strip():
                     return False, 'Resposta vazia do Google Apps Script (confira se doPost tem return).'
-                return False, f'O Google não devolveu JSON (URL final: {r.url[:65]}...). Início da resposta: {trecho}'
+                m_titulo = re.search(r'<title[^>]*>(.*?)</title>', bruto, flags=re.IGNORECASE | re.DOTALL)
+                titulo = html_lib.unescape(re.sub(r'\s+', ' ', m_titulo.group(1)).strip()) if m_titulo else ''
+                limpo = re.sub(r'<(script|style)\b[^>]*>.*?</\1>', ' ', bruto, flags=re.IGNORECASE | re.DOTALL)
+                limpo = html_lib.unescape(re.sub(r'<[^>]+>', ' ', limpo))
+                limpo = re.sub(r'\s+', ' ', limpo).strip()
+                resumo = f'Título: "{titulo}" | ' if titulo else ''
+                return False, f'O Google devolveu HTML em vez de JSON. {resumo}Texto: {limpo[:400]}'
             if resp.get('status') == 'ok' and resp.get('url'):
                 return True, resp['url']
             return False, resp.get('mensagem', 'Erro desconhecido no Apps Script.')
         return False, f'Erro HTTP {r.status_code}: {(r.text or "")[:200]}'
+    except requests.exceptions.ReadTimeout:
+        return False, 'O Google demorou mais de 90 segundos para responder. Confira no Google Drive se o arquivo chegou a ser criado.'
     except Exception as e:
         return False, str(e)
 
