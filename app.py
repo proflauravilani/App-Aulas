@@ -2060,7 +2060,7 @@ Divida a resposta EXATAMENTE nestas 6 etiquetas:
                 )
             else:
                 def _chk(cond):
-                    return '(X)' if cond else '( )'
+                    return 'X' if cond else ' '
 
                 if modo_d == 'jof_2026':
                     cab_r_txt = (
