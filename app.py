@@ -233,14 +233,19 @@ def enviar_relatorio_google_docs(payload):
     try:
         r = requests.post(url_docs, json=payload, timeout=25, allow_redirects=True)
         if r.status_code == 200:
-            resp = r.json()
+            try:
+                resp = r.json()
+            except ValueError:
+                trecho = (r.text or '').strip()[:300]
+                if not trecho:
+                    return False, 'Resposta vazia do Google Apps Script (confira se doPost tem return).'
+                return False, f'O Google não devolveu JSON (URL final: {r.url[:65]}...). Início da resposta: {trecho}'
             if resp.get('status') == 'ok' and resp.get('url'):
                 return True, resp['url']
             return False, resp.get('mensagem', 'Erro desconhecido no Apps Script.')
-        return False, f'Erro HTTP {r.status_code}'
+        return False, f'Erro HTTP {r.status_code}: {(r.text or "")[:200]}'
     except Exception as e:
         return False, str(e)
-
 
 def preparar_doc_padrao_gdocs():
     """Inicializa um Document com fonte Arial e margens compatíveis com Google Docs."""
