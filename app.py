@@ -1518,11 +1518,139 @@ Divida a resposta EXATAMENTE nestas 3 etiquetas:
             ],
             key='sb_sit_ret',
         )
-        habs_ret = st.multiselect(
-            'Habilidades essenciais não desenvolvidas:',
-            options=lista_habs_rel,
+        escopo_habs = st.radio(
+            'De onde puxar as habilidades para o relatório final:',
+            [
+                'Ano todo (1º, 2º e 3º Trim.) + Habilidades gerais',
+                'Apenas habilidades gerais (estruturantes)',
+                'Ano todo (1º, 2º e 3º Trim.)',
+                f'Apenas trimestre selecionado ({trimestre_sel})',
+            ],
+            key='rb_escopo_habs',
+        )
+
+        mostrar_aulas_indiv = False
+        if 'Ano todo' in escopo_habs:
+            mostrar_aulas_indiv = st.checkbox(
+                'Detalhar por conteúdo/aula (desmarcado agrupa objetivos repetidos)',
+                value=False,
+                key='chk_habs_detalhar',
+            )
+
+        # Habilidades gerais estruturantes (sugestões editáveis, sem códigos BNCC fixos)
+        habilidades_gerais_mapa = {
+            'história': [
+                '[Geral] Leitura, interpretação e comparação de fontes históricas e documentos',
+                '[Geral] Compreensão de temporalidade, mudanças, permanências e relações de causa e consequência',
+                '[Geral] Análise crítica de processos históricos articulando passado e presente',
+                '[Geral] Produção de argumentos e registros escritos com vocabulário histórico adequado',
+            ],
+            'filosofia': [
+                '[Geral] Leitura, compreensão e interpretação de textos e conceitos filosóficos',
+                '[Geral] Formulação de perguntas filosóficas e problematização de temas cotidianos',
+                '[Geral] Construção de argumentação lógica, coerente e fundamentada',
+                '[Geral] Análise crítica de dilemas éticos, epistemológicos, políticos ou estéticos',
+            ],
+            'sociologia': [
+                '[Geral] Aplicação de conceitos sociológicos para analisar fenômenos da realidade social',
+                '[Geral] Leitura crítica de dados, notícias e contextos sociais contemporâneos',
+                '[Geral] Compreensão de relações de poder, desigualdades, cultura e diversidade',
+                '[Geral] Argumentação e reflexão crítica sobre cidadania, trabalho e direitos humanos',
+            ],
+            'projeto de vida': [
+                '[Geral] Autoconhecimento, reconhecimento de valores, interesses e potencialidades',
+                '[Geral] Definição de metas, planejamento de etapas e tomada de decisão responsável',
+                '[Geral] Autorregulação, organização de rotina e persistência frente a desafios',
+                '[Geral] Colaboração, empatia e projeção de escolhas acadêmicas ou profissionais',
+            ],
+        }
+        habilidades_gerais_padrao = [
+            '[Geral] Leitura, interpretação e compreensão de textos e comandos propostos',
+            '[Geral] Registro organizado, síntese de ideias e produção escrita coerente',
+            '[Geral] Articulação entre conceitos trabalhados e situações concretas/cotidianas',
+            '[Geral] Argumentação fundamentada e uso adequado do vocabulário do componente',
+        ]
+        comp_chave = str(componente_sel).strip().lower()
+        lista_gerais_comp = next(
+            (v for k, v in habilidades_gerais_mapa.items() if k in comp_chave),
+            habilidades_gerais_padrao,
+        )
+
+        def _limpar_campo(val):
+            s = str(val or '').strip()
+            return '' if s.lower() == 'nan' else s
+
+        opcoes_habs_final = []
+        if 'Apenas habilidades gerais' in escopo_habs:
+            opcoes_habs_final = list(lista_gerais_comp)
+        else:
+            if 'Habilidades gerais' in escopo_habs:
+                opcoes_habs_final.extend(lista_gerais_comp)
+
+            if 'Apenas trimestre' in escopo_habs:
+                opcoes_habs_final.extend(lista_habs_rel)
+            else:
+                agrupado_trims = {}
+                for trim_item in ['1º Trimestre', '2º Trimestre', '3º Trimestre']:
+                    tag_trim = trim_item.split(' ')[0]
+                    try:
+                        aulas_t = obter_aulas_disponiveis(dados_csv, componente_sel, ano_serie_sel, trim_item)
+                    except Exception:
+                        aulas_t = []
+                    for a in aulas_t:
+                        hab_raw = _limpar_campo(a.get('habilidade'))
+                        obj_raw = _limpar_campo(a.get('objetivo'))
+                        cont_raw = _limpar_campo(a.get('conteudo'))
+
+                        base_hab = hab_raw
+                        if not base_hab:
+                            base_hab = obj_raw or cont_raw
+                        elif len(base_hab) <= 18 and obj_raw and obj_raw != base_hab:
+                            base_hab = f'{base_hab} - {obj_raw}'
+
+                        if not base_hab and not cont_raw:
+                            continue
+
+                        if mostrar_aulas_indiv:
+                            partes = [p for p in (base_hab, cont_raw if cont_raw != base_hab else '') if p]
+                            txt_opcao = ' - '.join(partes)
+                        else:
+                            txt_opcao = base_hab
+
+                        chave_norm = txt_opcao.lower()
+                        if chave_norm not in agrupado_trims:
+                            agrupado_trims[chave_norm] = {'texto': txt_opcao, 'trims': [tag_trim]}
+                        elif tag_trim not in agrupado_trims[chave_norm]['trims']:
+                            agrupado_trims[chave_norm]['trims'].append(tag_trim)
+
+                if agrupado_trims:
+                    for info in agrupado_trims.values():
+                        trims_str = ', '.join(info['trims'])
+                        opcoes_habs_final.append(f'[{trims_str} Trim.] {info["texto"]}')
+                else:
+                    opcoes_habs_final.extend(lista_habs_rel)
+
+        opcoes_habs_final = list(dict.fromkeys([o for o in opcoes_habs_final if o and o.strip()]))
+
+        # Evita conflito no multiselect quando o professor troca o filtro de escopo
+        if 'ms_habs_ret' in st.session_state:
+            st.session_state['ms_habs_ret'] = [
+                x for x in st.session_state['ms_habs_ret'] if x in opcoes_habs_final
+            ]
+
+        habs_selecionadas = st.multiselect(
+            'Habilidades essenciais não desenvolvidas (seleção anual/geral):',
+            options=opcoes_habs_final,
             key='ms_habs_ret',
         )
+        habs_custom_txt = st.text_area(
+            'Habilidades adicionais ou personalizadas (opcional — uma por linha):',
+            placeholder='Ex.: código BNCC/CREP ou descrição resumida que não esteja na lista acima',
+            height=80,
+            key='ta_habs_custom_ret',
+        )
+        habs_custom = [ln.strip() for ln in habs_custom_txt.splitlines() if ln.strip()]
+        habs_ret = list(dict.fromkeys(habs_selecionadas + habs_custom))
 
         habilidades_dominio_cfg = []
         if eh_modelo_2026 and habs_ret:
