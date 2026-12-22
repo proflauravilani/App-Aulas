@@ -729,21 +729,24 @@ with aba1:
 
         st.markdown('---')
         st.markdown('### 🎬 3. Repertório Cultural & Mídias')
-        incluir_midias = st.checkbox('Gerar recomendações automáticas de Filmes, Podcasts (ex: História em Meia Hora) e YouTube (ex: Parabólica)', value=True, key='cb_incluir_midias')
+        incluir_midias = st.checkbox(
+            'Gerar recomendações automáticas de Filmes, Podcasts (ex: História em Meia Hora) e YouTube (ex: Parabólica)',
+            value=True,
+            key='cb_incluir_midias'
+        )
         incluir_imagem = st.checkbox(
-          '🖼️ Incluir Imagem Histórica / Mapa Automático (Wikimedia)',
-          value=True,
-          key='chk_img_aba1',
-    )
+            '🖼️ Incluir Imagem Histórica / Mapa Automático (Wikimedia)',
+            value=True,
+            key='chk_img_aba1',
+        )
         termo_imagem = ''
         if incluir_imagem:
-          sugestao_curta = re.sub(r'\(.*?\)', '', val_tema.split(':')[-1]).strip()
-          termo_imagem = st.text_input(
-              'Termo para busca na Wikimedia (edite se quiser algo específico, ex: Leonardo da Vinci):',
-              value=sugestao_curta,
-              key=f'input_img_{val_tema}',
-      )
-
+            sugestao_curta = re.sub(r'\(.*?\)', '', val_tema.split(':')[-1]).strip()
+            termo_imagem = st.text_input(
+                'Termo para busca na Wikimedia (edite se quiser algo específico, ex: Leonardo da Vinci):',
+                value=sugestao_curta,
+                key=f'input_img_{val_tema}',
+            )
 
         btn_gerar_aba1 = st.button(
             '🚀 Gerar Aula Dialogada, Mídias & RCO (Gemini API)',
@@ -755,26 +758,26 @@ with aba1:
     with col2:
         st.markdown('### 🗣️ 4. Roteiro Dialogado, Quadro, Mídias & RCO')
 
-    if btn_gerar_aba1:
-    regra_midias = (
-        f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
-        "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
-        "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
-        if incluir_midias
-        else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
-    )
+        if btn_gerar_aba1:
+            regra_midias = (
+                f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
+                "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
+                "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
+                if incluir_midias
+                else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
+            )
 
-    bloco_secao3 = (
-        "---SECAO3---\n"
-        "(Sugestões de filmes, séries, livros respeitando a classificação indicativa da série, "
-        "além de episódios de podcasts e vídeos do YouTube relacionados ao tema)"
-        if incluir_midias
-        else "---SECAO3---\n(Deixe esta seção totalmente em branco. NÃO sugira filmes, séries, livros, podcasts nem vídeos do YouTube.)"
-    )
+            bloco_secao3 = (
+                "---SECAO3---\n"
+                "(Sugestões de filmes, séries, livros respeitando a classificação indicativa da série, "
+                "além de episódios de podcasts e vídeos do YouTube relacionados ao tema)"
+                if incluir_midias
+                else "---SECAO3---\n(Deixe esta seção totalmente em branco. NÃO sugira filmes, séries, livros, podcasts nem vídeos do YouTube.)"
+            )
 
-    prompt_aba1 = f"""
-    Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
-    NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
+            prompt_aba1 = f"""
+Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
+NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
 
 DADOS DA AULA:
 - Componente: {componente_sel} ({ano_serie_sel})
@@ -789,7 +792,6 @@ DADOS DA AULA:
     else 'Aprofundamento histórico-social crítico alinhado à BNCC e CREP-PR.'
 }
 
-
 INCLUSÃO PAEE / PEI DA TURMA:
 - Estudantes com: {', '.join(necessidades_paee_aba1)}
 - Orientação PEI/PDI: {estrategias_pei_aba1}
@@ -801,24 +803,24 @@ REGRAS OBRIGATÓRIAS:
 4. Integre orientações práticas de acessibilidade do PEI durante as falas do professor.
 {regra_midias}
 
-            Forneça a resposta dividida EXATAMENTE nestas 4 seções (não escreva o título da seção dentro dela):
+Forneça a resposta dividida EXATAMENTE nestas 4 seções (não escreva o título da seção dentro dela):
 
-            ---SECAO1---
-            (Roteiro integral de aula dialogada frase a frase, falas longas do professor, curiosidades reais e espaços de resposta dos alunos)
+---SECAO1---
+(Roteiro integral de aula dialogada frase a frase, falas longas do professor, curiosidades reais e espaços de resposta dos alunos)
 
-            ---SECAO2---
-            (Esquema completo e organizado em tópicos para o professor copiar no quadro/lousa)
+---SECAO2---
+(Esquema completo e organizado em tópicos para o professor copiar no quadro/lousa)
 
-            {bloco_secao3}
+{bloco_secao3}
 
-            ---SECAO4---
-            (Síntese objetiva e limpa, sem asteriscos, pronta para colar no RCO)
-            """
+---SECAO4---
+(Síntese objetiva e limpa, sem asteriscos, pronta para colar no RCO)
+"""
 
-    with st.spinner('Conectando à Gemini API para criar a aula integral...'):
-        resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
+            with st.spinner('Conectando à Gemini API para criar a aula integral...'):
+                resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-        if erro:
+                if erro:
                     st.warning(erro)
                     st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
                     sec1 = (
@@ -853,7 +855,7 @@ REGRAS OBRIGATÓRIAS:
                     st.session_state['aba1_sec2'] = sec2
                     st.session_state['aba1_sec3'] = sec3
                     st.session_state['aba1_sec4'] = sec4
-                    else:
+                else:
                     partes = resposta_txt.split('---SECAO')
                     sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
                     sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
@@ -918,14 +920,12 @@ REGRAS OBRIGATÓRIAS:
                         st.session_state['aba1_img_url'] = u_new
                         st.rerun()
 
-
             st.markdown('#### 💬 Fala do Professor & Resposta Esperada')
-
             st.markdown(st.session_state['aba1_sec1'])
 
             st.markdown('#### 📌 Texto para o Quadro')
             st.code(st.session_state['aba1_sec2'], language='markdown')
-            
+
             if st.session_state.get('aba1_sec3', '').strip():
                 st.markdown('#### 🎬 Repertório Cultural & Mídias')
                 st.info(st.session_state['aba1_sec3'])
@@ -947,7 +947,6 @@ REGRAS OBRIGATÓRIAS:
                 midias_info=st.session_state.get('aba1_sec3', ''),
                 img_bytes=st.session_state.get('aba1_img_bytes'),
             )
-
 
             st.download_button(
                 label='📥 Baixar Plano Completo em .DOCX Profissional',
