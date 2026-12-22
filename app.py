@@ -756,13 +756,21 @@ with aba1:
         st.markdown('### 🗣️ 4. Roteiro Dialogado, Quadro, Mídias & RCO')
 
     if btn_gerar_aba1:
-        regra_midias = (
-            f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
-            "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
-            "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
-            if incluir_midias
-            else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
-        )
+    regra_midias = (
+        f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
+        "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
+        "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
+        if incluir_midias
+        else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
+    )
+
+    bloco_secao3 = (
+        "---SECAO3---\n"
+        "(Sugestões de filmes, séries, livros respeitando a classificação indicativa da série, "
+        "além de episódios de podcasts e vídeos do YouTube relacionados ao tema)"
+        if incluir_midias
+        else "---SECAO3---\n(Deixe esta seção totalmente em branco. NÃO sugira filmes, séries, livros, podcasts nem vídeos do YouTube.)"
+    )
 
     prompt_aba1 = f"""
     Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
@@ -807,10 +815,10 @@ REGRAS OBRIGATÓRIAS:
             (Síntese objetiva e limpa, sem asteriscos, pronta para colar no RCO)
             """
 
-            with st.spinner('Conectando à Gemini API para criar a aula integral...'):
-                resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
+    with st.spinner('Conectando à Gemini API para criar a aula integral...'):
+        resposta_txt, erro = gerar_conteudo_gemini(prompt_aba1, api_key)
 
-                if erro:
+        if erro:
                     st.warning(erro)
                     st.info('💡 Exibindo estrutura de demonstração pré-carregada:')
                     sec1 = (
