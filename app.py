@@ -755,14 +755,14 @@ with aba1:
     with col2:
         st.markdown('### 🗣️ 4. Roteiro Dialogado, Quadro, Mídias & RCO')
 
-        if btn_gerar_aba1:
-regra_midias = (
-    f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
-    "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
-    "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
-    if incluir_midias
-    else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
-)
+    if btn_gerar_aba1:
+        regra_midias = (
+            f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
+            "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
+            "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
+            if incluir_midias
+            else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
+        )
 
 prompt_aba1 = f"""
 Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
