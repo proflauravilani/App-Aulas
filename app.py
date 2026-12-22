@@ -583,7 +583,7 @@ st.set_page_config(
     page_icon='📚',
     layout='wide',
 )
-    if 'biblioteca_aulas' not in st.session_state:
+if 'biblioteca_aulas' not in st.session_state:
     st.session_state['biblioteca_aulas'] = []
 # ==============================================================================
 # BLOQUEIO DE ACESSO POR SENHA
