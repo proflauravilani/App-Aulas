@@ -1,13 +1,14 @@
 import io
+from io import BytesIO
 import os
 import re
 import time
+import unicodedata
+from datetime import datetime
+
 import pandas as pd
 import streamlit as st
 from PIL import Image
-from datetime import datetime
-if 'biblioteca_aulas' not in st.session_state:
-  st.session_state['biblioteca_aulas'] = []
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -22,7 +23,7 @@ try:
     HAS_GENAI = True
 except ImportError:
     HAS_GENAI = False
-import unicodedata
+
 
 def gerar_nome_arquivo(disciplina, serie, trimestre, tema, extensao='docx'):
     texto_bruto = f"{disciplina}_{serie}_{trimestre}_{tema[:35]}"
@@ -32,7 +33,6 @@ def gerar_nome_arquivo(disciplina, serie, trimestre, tema, extensao='docx'):
     )
     limpo = re.sub(r'[^a-zA-Z0-9]+', '_', sem_acentos).strip('_')
     return f"{limpo}.{extensao}"
-
 
 # ==============================================================================
 # 1. FUNÇÃO DE LEITURA E CARREGAMENTO DE CSVs (BNCC, CREP & PLANEJAMENTO)
@@ -150,7 +150,7 @@ def obter_aulas_disponiveis(dfs, componente, ano_serie, trimestre):
                     'objeto': objetivo
                 })
 
-        if not opcoes:
+    if not opcoes:
             if 'projeto' in comp_limpo:
                 hab_padrao = 'BNCC-CG06 (Autoconhecimento, Autogestão e Projeto de Vida)'
             elif 'filos' in comp_limpo:
@@ -211,7 +211,7 @@ def salvar_aula_sheets(registro):
         return (r.status_code == 200), f'Status {r.status_code}'
     except Exception as e:
         return False, str(e)
-
+@st.cache_data(ttl=120)
 def carregar_aulas_sheets():
     url_sheets = st.secrets.get('BIBLIOTECA_URL', '').strip()
     if not url_sheets:
@@ -360,7 +360,7 @@ def criar_docx_profissional(
 
     Roteiro Dialogado, Texto de Quadro, Registro RCO, Adaptações PAEE e Mídias.
     """
-    doc = Document()
+    doc = preparar_doc_padrao_gdocs()
 
     for section in doc.sections:
         section.top_margin = Inches(0.98)
@@ -388,7 +388,7 @@ def criar_docx_profissional(
     meta_data = [
         [f'Componente Curricular: {disciplina}', f'Ano / Série: {ano_serie}'],
         [f'Trimestre: {trimestre}', f'Código Habilidade: {habilidade}'],
-        [f'Objeto de Conhecimento: {objeto[:50]}...', 'Status RCO: Concluído / Alinhado BNCC'],
+        [f"{objeto[:50]}..." if len(objeto) > 50 else objeto, 'Status RCO: Concluído / Alinhado BNCC'],
     ]
 
     for row_idx, row in enumerate(meta_tbl.rows):
@@ -419,7 +419,6 @@ def criar_docx_profissional(
     for linha in conteudo_detalhado.split('\n'):
         if not linha.strip():
             continue
-        p_conteudo = doc.add_paragraph()
         p_conteudo = doc.add_paragraph()
         p_conteudo.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
@@ -584,6 +583,8 @@ st.set_page_config(
     page_icon='📚',
     layout='wide',
 )
+    if 'biblioteca_aulas' not in st.session_state:
+    st.session_state['biblioteca_aulas'] = []
 # ==============================================================================
 # BLOQUEIO DE ACESSO POR SENHA
 # ==============================================================================
@@ -871,7 +872,11 @@ REGRAS OBRIGATÓRIAS:
                         'Img_URL': st.session_state.get('aba1_img_url', '') or '',
                     }
                     st.session_state['biblioteca_aulas'].append(registro_novo)
-                    salvar_aula_sheets(registro_novo)
+                    ok_sheet, msg_sheet = salvar_aula_sheets(registro_novo)
+                    if ok_sheet:
+                        carregar_aulas_sheets.clear()
+                    else:
+                        st.warning(f'Aula gerada, mas não foi salva na planilha: {msg_sheet}')
 
         if 'aba1_sec1' in st.session_state:
             st.markdown('#### 🖼️ Recurso Visual da Aula')
@@ -1241,10 +1246,10 @@ with aba5:
                 if ok:
                     enviadas += 1
             if enviadas > 0:
+                carregar_aulas_sheets.clear()
                 st.success(f'✅ {enviadas} aula(s) gravada(s) na Planilha Google!')
             else:
                 st.error('❌ Não foi possível gravar. Verifique se BIBLIOTECA_URL está nos Secrets e publicada como "Qualquer pessoa".')
-
 
 
     if not st.session_state.get('biblioteca_aulas'):
