@@ -764,9 +764,9 @@ with aba1:
             else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
         )
 
-prompt_aba1 = f"""
-Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
-NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
+    prompt_aba1 = f"""
+    Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
+    NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
 
 DADOS DA AULA:
 - Componente: {componente_sel} ({ano_serie_sel})
