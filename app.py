@@ -756,7 +756,15 @@ with aba1:
         st.markdown('### 🗣️ 4. Roteiro Dialogado, Quadro, Mídias & RCO')
 
         if btn_gerar_aba1:
-            prompt_aba1 = f"""
+regra_midias = (
+    f"5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), "
+    "1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) "
+    "e 1 Canal do YouTube (ex: Parabólica, Nostalgia)."
+    if incluir_midias
+    else "5. NÃO inclua recomendações de filmes, podcasts ou vídeos do YouTube."
+)
+
+prompt_aba1 = f"""
 Atue como um professor especialista e excelente contador de histórias da rede pública do Paraná (Seed-PR).
 NÃO RESUMA A AULA. Escreva o ROTEIRO INTEGRAL E DETALHADO de uma aula de {duracao_min} minutos, frase por frase, exatamente como o professor deve falar em sala de aula, com linguagem leve, envolvente, acessível e cheia de curiosidades reais.
 
@@ -783,7 +791,7 @@ REGRAS OBRIGATÓRIAS:
 2. Inclua NO MÍNIMO 12 falas longas e naturais do Professor (explicando conceitos com analogias do cotidiano dos jovens e dados reais).
 3. Após CADA pergunta do professor, escreva: 'Espaço para a resposta dos alunos: (Espera-se que...)'.
 4. Integre orientações práticas de acessibilidade do PEI durante as falas do professor.
-5. Recomende 1 Filme/Série (rigorosamente adequado à faixa etária {classificacao_etaria}), 1 Episódio de Podcast real (ex: História em Meia Hora, Filosofia Pop, GeoPizza) e 1 Canal do YouTube (ex: Parabólica, Nostalgia).
+{regra_midias}
 
             Forneça a resposta dividida EXATAMENTE nestas 4 seções (não escreva o título da seção dentro dela):
 
@@ -793,8 +801,7 @@ REGRAS OBRIGATÓRIAS:
             ---SECAO2---
             (Esquema completo e organizado em tópicos para o professor copiar no quadro/lousa)
 
-            ---SECAO3---
-            (Sugestões de filmes, séries, livros respeitando a classificação indicativa da série, além de episódios de podcasts e vídeos do YouTube relacionados ao tema)
+            {bloco_secao3}
 
             ---SECAO4---
             (Síntese objetiva e limpa, sem asteriscos, pronta para colar no RCO)
@@ -822,9 +829,13 @@ REGRAS OBRIGATÓRIAS:
                         "4. Resistência Operária: Ludismo e Cartismo."
                     )
                     sec3 = (
-                        "🎬 Filme Sugerido: 'Tempos Modernos' (Classificação Livre) - Analisar a cena da esteira de produção.\n"
-                        "🎧 Podcast: 'História em Meia Hora' - Episódio: A Revolução Industrial.\n"
-                        "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
+                        (
+                            "🎬 Filme Sugerido: 'Tempos Modernos' (Classificação Livre) - Analisar a cena da esteira de produção.\n"
+                            "🎧 Podcast: 'História em Meia Hora' - Episódio: A Revolução Industrial.\n"
+                            "📺 YouTube: Canal Parabólica - 'Como surgiu o capitalismo industrial'."
+                        )
+                        if incluir_midias
+                        else ''
                     )
                     sec4 = (
                         "Desenvolvimento do conteúdo sobre a Revolução Industrial, abordando o pioneirismo inglês, "
@@ -834,11 +845,11 @@ REGRAS OBRIGATÓRIAS:
                     st.session_state['aba1_sec2'] = sec2
                     st.session_state['aba1_sec3'] = sec3
                     st.session_state['aba1_sec4'] = sec4
-                else:
+                    else:
                     partes = resposta_txt.split('---SECAO')
                     sec1 = partes[1].replace('1---', '').strip() if len(partes) > 1 else resposta_txt
                     sec2 = partes[2].replace('2---', '').strip() if len(partes) > 2 else ''
-                    sec3 = partes[3].replace('3---', '').strip() if len(partes) > 3 else ''
+                    sec3 = partes[3].replace('3---', '').strip() if (incluir_midias and len(partes) > 3) else ''
                     sec4 = partes[4].replace('4---', '').strip() if len(partes) > 4 else ''
 
                     st.session_state['aba1_sec1'] = sec1
@@ -906,9 +917,10 @@ REGRAS OBRIGATÓRIAS:
 
             st.markdown('#### 📌 Texto para o Quadro')
             st.code(st.session_state['aba1_sec2'], language='markdown')
-
-            st.markdown('#### 🎬 Repertório Cultural & Mídias')
-            st.info(st.session_state.get('aba1_sec3', 'Mídias indisponíveis.'))
+            
+            if st.session_state.get('aba1_sec3', '').strip():
+                st.markdown('#### 🎬 Repertório Cultural & Mídias')
+                st.info(st.session_state['aba1_sec3'])
 
             st.markdown('#### 📝 Registro RCO (Pronto para copiar)')
             st.success(st.session_state.get('aba1_sec4', st.session_state.get('aba1_sec3', '')))
